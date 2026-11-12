@@ -448,6 +448,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cities/{slug}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client app's global search within a city
+         * @description Public, like the city feed. Finds, in one city, place categories by name, approved places by name or by the name of one of their categories, and active offers within their dates by title, description or their place's name — sold-out boxes included. q is trimmed, inner whitespace collapsed, lower-cased and ё folded to е before matching, and must then be 2 to 64 characters; the matched texts are folded the same way. A text matches when it contains q or is trigram-close to it (a typo). Each group is ordered by its own title — a place's or category's name, an offer's title: the results where a word of it starts with q come first, then the most similar; with no q (a category page) places come by name, offers newest first. limit and offset page every returned group alike, and meta carries each group's total, so a client pages one group by asking for its type. Categories are suggested on the first page of an unnarrowed text search only. "Today" and "now" are the city's local wall clock.
+         */
+        get: operations["searchCity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cities/{slug}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The categories at least one approved place of a city carries
+         * @description Public, like the city feed — the search screen's category chips. Ordered by sort_order. A category nobody in the city carries is left out.
+         */
+        get: operations["listCityCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/places/{id}": {
         parameters: {
             query?: never;
@@ -1533,6 +1573,48 @@ export interface components {
             discounts: components["schemas"]["FeedOffer"][];
             boxes_ending_soon: components["schemas"]["FeedOffer"][];
         };
+        /** @description A place as a search row shows it. open_now is null when the place has no opening hours on record. */
+        PlacePreview: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string | null;
+            /** @description The place's cover, or null. */
+            image: components["schemas"]["Image"] | null;
+            categories: components["schemas"]["PlaceCategory"][];
+            open_now: components["schemas"]["OpenStatus"] | null;
+        };
+        /** @description An offer a search found, with the place it belongs to; image is the offer's own picture only. today is null when the offer is not on today. A sold-out box (quantity_left 0) is listed too. */
+        SearchOffer: components["schemas"]["OfferCore"] & {
+            today: components["schemas"]["TodayWindow"] | null;
+            place: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+        };
+        /** @description One page of what a search found in one city, each group best match first and at most limit long. A group the request's type leaves out is an empty array. */
+        SearchResults: {
+            /** @description The normalized text that was searched for. */
+            query: string;
+            /** @description Matching categories that an approved place of the city carries. */
+            categories: components["schemas"]["PlaceCategory"][];
+            places: components["schemas"]["PlacePreview"][];
+            offers: components["schemas"]["SearchOffer"][];
+        };
+        SearchResultsEnvelope: {
+            data: components["schemas"]["SearchResults"];
+            meta: components["schemas"]["SearchPageMeta"];
+        };
+        /** @description Every returned group is the page at limit/offset of its matches; the totals count all matches of each group. A group the request's type leaves out has a total of 0. */
+        SearchPageMeta: {
+            limit: number;
+            offset: number;
+            /** Format: int64 */
+            places_total: number;
+            /** Format: int64 */
+            offers_total: number;
+        };
         CityFeedEnvelope: {
             data: components["schemas"]["CityFeed"];
             meta: Record<string, never>;
@@ -2435,6 +2517,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityFeedEnvelope"];
+                };
+            };
+            /** @description No non-deleted city has this slug. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    searchCity: {
+        parameters: {
+            query?: {
+                /** @description The search text, 2 to 64 characters once normalized. Required unless category is given. */
+                q?: string;
+                /** @description A category slug: only places carrying it, and their offers, are found. An unknown slug finds nothing. */
+                category?: string;
+                /** @description Which groups to return: all — categories, places and offers; places — places only; offers — offers of every kind; discounts — kind=percent_off offers only; boxes — kind=surprise_box offers only. */
+                type?: "all" | "places" | "offers" | "discounts" | "boxes";
+                /** @description Keep only places that are open right now, and offers of such places. A place with no opening hours on record is not known to be open. */
+                open_now?: boolean;
+                /** @description Keep only offers that can still be had today: a window running or still ahead, and a box not sold out. Does not affect places. */
+                today_only?: boolean;
+                /** @description The most results in each group. */
+                limit?: number;
+                /** @description How many results of each group to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of what the search found, each group best match first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultsEnvelope"];
+                };
+            };
+            /** @description No non-deleted city has this slug. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listCityCategories: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the city's categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceCategoryListEnvelope"];
                 };
             };
             /** @description No non-deleted city has this slug. */
