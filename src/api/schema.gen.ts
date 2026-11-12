@@ -448,6 +448,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client app's place page
+         * @description Public, like the city feed: only an approved, non-deleted place in a city that is not deleted — any other id answers 404 place_not_found. Carries the place's categories, opening hours, whether it is open now, and its active offers within their dates, sold-out boxes included, the ones on today first. "Today" and "now" are the city's local wall clock. Owners and moderation fields are never part of this shape. See decisions.md M1-05.
+         */
+        get: operations["getPublicPlace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities": {
         parameters: {
             query?: never;
@@ -1425,8 +1445,13 @@ export interface components {
              */
             image_id?: string | null;
         };
-        /** @description One card of the city feed. Kind-specific fields follow Discount: percent_off for kind=percent_off, the price fields and quantity_left for kind=surprise_box, null otherwise. image is the offer's picture, or its place's when it has none. */
-        FeedOffer: {
+        /** @description The window an offer applies in that is running or still ahead today, venue-local "HH:MM" — a box's pickup time. ends_at < starts_at runs past midnight; "00:00"–"24:00" is the whole day. */
+        TodayWindow: {
+            starts_at: string;
+            ends_at: string;
+        };
+        /** @description What every public offer shape carries — the feed card and the place page's list. Kind-specific fields follow Discount: percent_off for kind=percent_off, the price fields and quantity_left for kind=surprise_box, null otherwise. */
+        OfferCore: {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["DiscountKind"];
@@ -1437,14 +1462,13 @@ export interface components {
             original_price_minor: number | null;
             currency_code: string | null;
             quantity_left: number | null;
-            /** @description The window that is running or still ahead today, venue-local "HH:MM" — a box's pickup time. ends_at < starts_at runs past midnight; "00:00"–"24:00" is the whole day. */
-            today: {
-                starts_at: string;
-                ends_at: string;
-            };
+            image: components["schemas"]["Image"] | null;
+        };
+        /** @description One card of the city feed. image is the offer's picture, or its place's when it has none. */
+        FeedOffer: components["schemas"]["OfferCore"] & {
+            today: components["schemas"]["TodayWindow"];
             /** @description Metres from the request's lat/lon (or the city centre) to the place. */
             distance_m: number;
-            image: components["schemas"]["Image"] | null;
             place: {
                 /** Format: uuid */
                 id: string;
@@ -1453,6 +1477,52 @@ export interface components {
                 lat: number;
                 lon: number;
             };
+        };
+        /** @description One offer on the place page; image is the offer's own picture only. today is null when the offer is not on today — schedule and ends_on say when it is. A sold-out box (quantity_left 0) is listed too. */
+        PlaceOffer: components["schemas"]["OfferCore"] & {
+            today: components["schemas"]["TodayWindow"] | null;
+            /**
+             * Format: date
+             * @description The offer's last day, inclusive; null when open-ended.
+             */
+            ends_on: string | null;
+            schedule: components["schemas"]["ScheduleWindow"][];
+        };
+        /** @description Whether the place is open now by its opening hours. next_change is when that flips — the closing time while open, the next opening while closed — as a venue-local "HH:MM" days_ahead days from today (0 today, 1 tomorrow; a closing at midnight is "24:00" of the day before). null for a place open round the clock. See decisions.md M1-05. */
+        OpenStatus: {
+            is_open: boolean;
+            next_change: {
+                days_ahead: number;
+                at: string;
+            } | null;
+        };
+        /** @description The client app's place page — the public place shape (M1-05). open_now is null when the place has no opening hours on record; offers are at most 50, the ones on today first. */
+        PublicPlace: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            city_id: string;
+            name: string;
+            address: string | null;
+            phone: string | null;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** @description The place's cover, or null. */
+            image: components["schemas"]["Image"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            categories: components["schemas"]["PlaceCategory"][];
+            opening_hours: components["schemas"]["OpeningHours"][];
+            open_now: components["schemas"]["OpenStatus"] | null;
+            offers: components["schemas"]["PlaceOffer"][];
+        };
+        PublicPlaceEnvelope: {
+            data: components["schemas"]["PublicPlace"];
+            meta: Record<string, never>;
         };
         CityFeed: {
             /** @description Today's headline numbers for the city: boxes still to be had (the sum of quantity_left) and places running a discount. Counted over the 100 nearest offers of each kind, so a large city's numbers are a lower bound. */
@@ -2377,6 +2447,47 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getPublicPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 of the target place. */
+                id: components["parameters"]["PlaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPlaceEnvelope"];
+                };
+            };
+            /** @description `invalid_id`: the id in the path is not a UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description `place_not_found`: no public place has this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listCitiesAdmin: {
