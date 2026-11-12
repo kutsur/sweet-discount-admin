@@ -12,6 +12,7 @@ import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { formatDate } from "../../lib/formatDate";
 import { usePublicCities } from "../cities/queries";
+import { PlaceClaimsCard } from "../claims/PlaceClaimsCard";
 import { PlaceEditForm } from "./PlaceEditForm";
 import { PlaceStatusChip } from "./PlaceStatusChip";
 import {
@@ -141,6 +142,8 @@ export function PlaceDetailPage() {
           isDeleted ? "Это заведение удалено." : "Владельцев назначает администратор или менеджер города."
         }
       />
+
+      <PlaceClaimsCard placeId={place.id} />
 
       {canManage && (
         <Paper sx={{ p: 3 }}>

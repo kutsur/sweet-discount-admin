@@ -1,4 +1,5 @@
 import { api } from "../../api/client";
+import { queryClient } from "../../api/queryClient";
 import { sessionCleared } from "../../auth/authSlice";
 import { tokenStorage } from "../../auth/tokenStorage";
 import { store } from "../../store";
@@ -14,4 +15,5 @@ export async function logout(): Promise<void> {
   }
   store.dispatch(sessionCleared());
   tokenStorage.clear();
+  queryClient.clear();
 }

@@ -801,7 +801,7 @@ export interface paths {
         put?: never;
         /**
          * Create a discount for a place
-         * @description role=admin, role=manager of the place's city, or role=owner of the place. An actor who may not operate the place gets 404 place_not_found (see decisions.md M1-04 #11). status defaults to active. kind decides which kind-specific fields are required — percent_off for kind=percent_off; price_minor, currency_code, quantity_left and a non-empty schedule (the pickup windows) for kind=surprise_box. See decisions.md M1-06 and M1-09.
+         * @description role=admin, role=manager of the place's city, or role=owner of the place. An actor who may not operate the place gets 404 place_not_found (see decisions.md M1-04 #11). status defaults to active. kind decides which kind-specific fields are required — percent_off for kind=percent_off; price_minor, currency_code, daily_quantity and a non-empty schedule (the pickup windows) for kind=surprise_box. See decisions.md M1-06, M1-09 and M1-12.
          */
         post: operations["createManagedDiscount"];
         delete?: never;
@@ -833,6 +833,127 @@ export interface paths {
          * @description An omitted field is left unchanged; an explicit null clears a nullable field (description, percent_off, starts_on, ends_on) — see decisions.md M1-06 #5. schedule, when present, fully replaces the windows ([] or null means all day, every day). place_id and kind are immutable. The merged result is validated as a whole.
          */
         patch: operations["updateManagedDiscount"];
+        trace?: never;
+    };
+    "/me/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in user's wallet
+         * @description state=active (default) lists running claims, soonest to expire first; state=history lists redeemed, cancelled and expired ones, newest first.
+         */
+        get: operations["listMyClaims"];
+        put?: never;
+        /**
+         * Book a surprise box or take a discount code
+         * @description Any signed-in role. The offer must be active, within its dates and have a window running or still ahead today (city-local), else 409 offer_unavailable. A box takes one of today's stock (409 sold_out when none is left) and expires when its pickup window closes; a user holds at most 3 running box bookings (409 claim_limit_reached). A discount code lasts 24 hours. Claiming an offer the user already holds a running claim on returns that claim with 200 — a second tap is not an error. See decisions.md M1-12.
+         */
+        post: operations["createClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/claims/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the signed-in user's claims */
+        get: operations["getMyClaim"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/claims/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give up a running claim
+         * @description A booked box goes back to the stock of the day it was taken from. A claim that is not running any more is 409 claim_not_active with details.status.
+         */
+        post: operations["cancelMyClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who claimed the offers of the places the caller operates
+         * @description role=admin (all), role=manager (their cities' places), role=owner (their places); newest first. An owner sees each user's email masked ("n***@example.com"). status filters by the effective status — a running claim past its expiry is expired.
+         */
+        get: operations["listVenueClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/claims/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a claim by the code a guest shows
+         * @description The latest claim with this code among the places the caller operates. The code is read in any case, with or without the dash ("br7342" is BR-7342); one that cannot be a code is 422. Not found — or at a place the caller does not operate — is 404 claim_not_found.
+         */
+        get: operations["lookupVenueClaim"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/claims/{id}/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a claim handed over
+         * @description The box is picked up, the discount applied. Only a running claim — otherwise 409 claim_not_active with details.status.
+         */
+        post: operations["redeemVenueClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -1400,8 +1521,8 @@ export interface components {
             original_price_minor: number | null;
             /** @description ISO 4217 code. Set for kind=surprise_box, null otherwise. */
             currency_code: string | null;
-            /** @description Boxes the venue still has today. Set for kind=surprise_box, null otherwise. */
-            quantity_left: number | null;
+            /** @description Boxes the venue offers each day; today's stock resets to it at the city's local midnight. Set for kind=surprise_box, null otherwise. */
+            daily_quantity: number | null;
             status: components["schemas"]["DiscountStatus"];
             /**
              * Format: date
@@ -1447,8 +1568,8 @@ export interface components {
             original_price_minor?: number | null;
             /** @description ISO 4217 code. Required for kind=surprise_box. */
             currency_code?: string | null;
-            /** @description Boxes the venue still has today. Required for kind=surprise_box. */
-            quantity_left?: number | null;
+            /** @description Boxes the venue offers each day. Required for kind=surprise_box. */
+            daily_quantity?: number | null;
             /** Format: date */
             starts_on?: string | null;
             /** Format: date */
@@ -1472,8 +1593,8 @@ export interface components {
             original_price_minor?: number | null;
             /** @description ISO 4217 code. */
             currency_code?: string | null;
-            /** @description Boxes the venue still has today. */
-            quantity_left?: number | null;
+            /** @description Boxes the venue offers each day. Today's remaining stock moves by the same difference (never below 0). */
+            daily_quantity?: number | null;
             /** Format: date */
             starts_on?: string | null;
             /** Format: date */
@@ -1501,8 +1622,78 @@ export interface components {
             price_minor: number | null;
             original_price_minor: number | null;
             currency_code: string | null;
+            /** @description The boxes still to be had today (the daily allowance minus today's bookings). Set for kind=surprise_box, null otherwise. */
             quantity_left: number | null;
             image: components["schemas"]["Image"] | null;
+        };
+        /**
+         * @description The effective status: a running claim past expires_at is expired.
+         * @enum {string}
+         */
+        ClaimStatus: "active" | "redeemed" | "cancelled" | "expired";
+        CreateClaimRequest: {
+            /** Format: uuid */
+            offer_id: string;
+        };
+        ClaimPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string | null;
+            lat: number;
+            lon: number;
+        };
+        /** @description A booked box or a taken discount code. offer is the offer as it is now. pickup is a box's pickup window on claimed_on, null for a discount code. */
+        Claim: {
+            /** Format: uuid */
+            id: string;
+            /** @description What the guest shows at the till, e.g. BR-7342. Unique among a place's running claims. */
+            code: string;
+            status: components["schemas"]["ClaimStatus"];
+            kind: components["schemas"]["DiscountKind"];
+            /**
+             * Format: date
+             * @description The venue-local day of the claim.
+             */
+            claimed_on: string;
+            pickup: components["schemas"]["TodayWindow"] | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            redeemed_at: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            offer: components["schemas"]["OfferCore"];
+            place: components["schemas"]["ClaimPlace"];
+        };
+        ClaimEnvelope: {
+            data: components["schemas"]["Claim"];
+            meta: Record<string, never>;
+        };
+        ClaimListEnvelope: {
+            data: components["schemas"]["Claim"][];
+            meta: components["schemas"]["PaginationMeta"];
+        };
+        ClaimUser: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            /** @description Masked ("n***@example.com") for role=owner. */
+            email: string;
+        };
+        /** @description A claim as venue staff see it — who took it too. */
+        VenueClaim: components["schemas"]["Claim"] & {
+            user: components["schemas"]["ClaimUser"];
+        };
+        VenueClaimEnvelope: {
+            data: components["schemas"]["VenueClaim"];
+            meta: Record<string, never>;
+        };
+        VenueClaimListEnvelope: {
+            data: components["schemas"]["VenueClaim"][];
+            meta: components["schemas"]["PaginationMeta"];
         };
         /** @description One card of the city feed. image is the offer's picture, or its place's when it has none. */
         FeedOffer: components["schemas"]["OfferCore"] & {
@@ -1747,8 +1938,36 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description No offer with this id that can be claimed (deleted, or its place is not approved). */
+        OfferNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description No claim with this id or code — or it is someone else's, or of a place the caller does not operate. Deliberately indistinguishable. */
+        ClaimNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description offer_unavailable, sold_out or claim_limit_reached when claiming; claim_not_active (details.status is the claim's status) when cancelling or redeeming. */
+        ClaimConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
+        ClaimIdPath: string;
         /** @description UUIDv7 of the target user. */
         UserIdPath: string;
         /** @description UUIDv7 of the target city. */
@@ -3327,6 +3546,203 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["DiscountNotFound"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listMyClaims: {
+        parameters: {
+            query?: {
+                state?: "active" | "history";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description The user's running claim on this offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimEnvelope"];
+                };
+            };
+            /** @description A new claim. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimEnvelope"];
+                };
+            };
+            400: components["responses"]["MalformedBody"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["OfferNotFound"];
+            409: components["responses"]["ClaimConflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getMyClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ClaimIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ClaimNotFound"];
+        };
+    };
+    cancelMyClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ClaimIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ClaimNotFound"];
+            409: components["responses"]["ClaimConflict"];
+        };
+    };
+    listVenueClaims: {
+        parameters: {
+            query?: {
+                place_id?: string;
+                status?: components["schemas"]["ClaimStatus"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueClaimListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    lookupVenueClaim: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueClaimEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ClaimNotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    redeemVenueClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ClaimIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The redeemed claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueClaimEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ClaimNotFound"];
+            409: components["responses"]["ClaimConflict"];
         };
     };
 }

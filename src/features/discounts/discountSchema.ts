@@ -28,7 +28,7 @@ export const discountFormSchema = z
     // A box's prices in major units (5.90), converted to minor units on submit.
     price: z.union([z.number(), z.nan()]),
     original_price: z.union([z.number(), z.nan()]),
-    quantity_left: z.union([z.number(), z.nan()]),
+    daily_quantity: z.union([z.number(), z.nan()]),
     active: z.boolean(),
     starts_on: optionalDate,
     ends_on: optionalDate,
@@ -54,7 +54,7 @@ export const discountFormSchema = z
     }
   });
 
-type BoxTermsValues = { price: number; original_price: number; quantity_left: number };
+type BoxTermsValues = { price: number; original_price: number; daily_quantity: number };
 
 function checkBoxTerms(values: BoxTermsValues, ctx: z.RefinementCtx) {
   const hasKopecksOnly = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
@@ -79,16 +79,16 @@ function checkBoxTerms(values: BoxTermsValues, ctx: z.RefinementCtx) {
       ctx.addIssue({ code: "custom", path: ["original_price"], message: "Должна быть больше цены бокса" });
     }
   }
-  if (!Number.isFinite(values.quantity_left)) {
-    ctx.addIssue({ code: "custom", path: ["quantity_left"], message: "Укажите, сколько боксов осталось" });
+  if (!Number.isFinite(values.daily_quantity)) {
+    ctx.addIssue({ code: "custom", path: ["daily_quantity"], message: "Укажите, сколько боксов в день" });
   } else if (
-    !Number.isInteger(values.quantity_left) ||
-    values.quantity_left < 0 ||
-    values.quantity_left > MAX_BOX_QUANTITY
+    !Number.isInteger(values.daily_quantity) ||
+    values.daily_quantity < 0 ||
+    values.daily_quantity > MAX_BOX_QUANTITY
   ) {
     ctx.addIssue({
       code: "custom",
-      path: ["quantity_left"],
+      path: ["daily_quantity"],
       message: `Целое число от 0 до ${MAX_BOX_QUANTITY}`,
     });
   }
@@ -103,7 +103,7 @@ export const emptyDiscountForm: DiscountFormValues = {
   percent_off: Number.NaN,
   price: Number.NaN,
   original_price: Number.NaN,
-  quantity_left: Number.NaN,
+  daily_quantity: Number.NaN,
   active: true,
   starts_on: "",
   ends_on: "",

@@ -46,7 +46,7 @@ export interface DiscountPayload {
   price_minor: number | null;
   original_price_minor: number | null;
   currency_code: string | null;
-  quantity_left: number | null;
+  daily_quantity: number | null;
   status: "active" | "paused";
   starts_on: string | null;
   ends_on: string | null;
@@ -74,7 +74,7 @@ function valuesFromDiscount(discount: Discount): DiscountFormValues {
     percent_off: discount.percent_off ?? Number.NaN,
     price: discount.price_minor == null ? Number.NaN : discount.price_minor / 100,
     original_price: discount.original_price_minor == null ? Number.NaN : discount.original_price_minor / 100,
-    quantity_left: discount.quantity_left ?? Number.NaN,
+    daily_quantity: discount.daily_quantity ?? Number.NaN,
     active: discount.status === "active",
     starts_on: discount.starts_on ?? "",
     ends_on: discount.ends_on ?? "",
@@ -365,13 +365,13 @@ export function DiscountForm({
 /** A box's terms in the API's shape (minor units), or all null for other kinds. */
 function boxPayload(values: DiscountFormValues) {
   if (values.kind !== "surprise_box") {
-    return { price_minor: null, original_price_minor: null, currency_code: null, quantity_left: null };
+    return { price_minor: null, original_price_minor: null, currency_code: null, daily_quantity: null };
   }
   return {
     price_minor: toMinor(values.price),
     original_price_minor: Number.isFinite(values.original_price) ? toMinor(values.original_price) : null,
     currency_code: BOX_CURRENCY,
-    quantity_left: values.quantity_left,
+    daily_quantity: values.daily_quantity,
   };
 }
 
@@ -438,10 +438,13 @@ function DiscountTermsFields({ kind, control, errors, disabled }: DiscountTermsF
           />
           <NumberField
             control={control}
-            name="quantity_left"
-            label="Осталось на сегодня"
-            helperText={errors.quantity_left?.message ?? "Обновляйте, когда боксы разбирают"}
-            error={!!errors.quantity_left}
+            name="daily_quantity"
+            label="Боксов в день"
+            helperText={
+              errors.daily_quantity?.message ??
+              "Столько можно забронировать каждый день — счётчик обновляется в полночь"
+            }
+            error={!!errors.daily_quantity}
             adornment="шт."
             step={1}
             disabled={disabled}
@@ -453,7 +456,7 @@ function DiscountTermsFields({ kind, control, errors, disabled }: DiscountTermsF
 
 interface NumberFieldProps {
   control: Control<DiscountFormValues>;
-  name: "price" | "original_price" | "quantity_left";
+  name: "price" | "original_price" | "daily_quantity";
   label: string;
   helperText: string;
   error: boolean;

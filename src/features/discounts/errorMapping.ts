@@ -7,7 +7,7 @@ export type DiscountFormField =
   | "percent_off"
   | "price"
   | "original_price"
-  | "quantity_left"
+  | "daily_quantity"
   | "starts_on"
   | "ends_on"
   | "schedule"
@@ -21,7 +21,7 @@ const FIELD_KEYWORDS: FieldKeywords<DiscountFormField> = [
   // original_price_minor first: its message also mentions price_minor.
   ["original_price", ["original_price_minor"]],
   ["price", ["price_minor", "currency_code"]],
-  ["quantity_left", ["quantity_left"]],
+  ["daily_quantity", ["daily_quantity"]],
   ["starts_on", ["starts_on"]],
   ["ends_on", ["ends_on"]],
   ["description", ["description"]],
