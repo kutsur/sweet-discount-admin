@@ -801,7 +801,7 @@ export interface paths {
         put?: never;
         /**
          * Create a discount for a place
-         * @description role=admin, role=manager of the place's city, or role=owner of the place. An actor who may not operate the place gets 404 place_not_found (see decisions.md M1-04 #11). status defaults to active. kind decides which kind-specific fields are required — percent_off for kind=percent_off; price_minor, currency_code, daily_quantity and a non-empty schedule (the pickup windows) for kind=surprise_box. See decisions.md M1-06, M1-09 and M1-12.
+         * @description role=admin, role=manager of the place's city, or role=owner of the place. An actor who may not operate the place gets 404 place_not_found (see decisions.md M1-04 #11). status defaults to active. kind decides which kind-specific fields are required — percent_off for kind=percent_off; price_minor, daily_quantity and a non-empty schedule (the pickup windows) for kind=surprise_box, whose currency is its city's. See decisions.md M1-06, M1-09, M1-12 and M1-13.
          */
         post: operations["createManagedDiscount"];
         delete?: never;
@@ -905,7 +905,7 @@ export interface paths {
         };
         /**
          * Who claimed the offers of the places the caller operates
-         * @description role=admin (all), role=manager (their cities' places), role=owner (their places); newest first. An owner sees each user's email masked ("n***@example.com"). status filters by the effective status — a running claim past its expiry is expired.
+         * @description role=admin (all), role=manager (their cities' places), role=owner (their places); newest first. An owner sees each user's email masked ("n***@example.com") and no codes — code is "••-••••": the code is what the guest shows at the till, and redeeming takes it. status filters by the effective status — a running claim past its expiry is expired.
          */
         get: operations["listVenueClaims"];
         put?: never;
@@ -947,7 +947,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a claim handed over
-         * @description The box is picked up, the discount applied. Only a running claim — otherwise 409 claim_not_active with details.status.
+         * @description The box is picked up, the discount applied. Takes the code the guest shows; a code that is not this claim's is 404 claim_not_found, like a claim the caller may not see. Only a running claim — otherwise 409 claim_not_active with details.status.
          */
         post: operations["redeemVenueClaim"];
         delete?: never;
@@ -1225,6 +1225,10 @@ export interface components {
             slug: string;
             /** @description ISO 3166-1 alpha-2, e.g. BY. */
             country_code: string;
+            /** @description IANA time zone the city's opening hours, offer windows and "today" are read in, e.g. Europe/Minsk. */
+            time_zone: string;
+            /** @description ISO 4217 code every surprise box in the city is priced in, e.g. BYN. */
+            currency_code: string;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1253,6 +1257,10 @@ export interface components {
             name: string;
             slug: string;
             country_code: string;
+            /** @description IANA time zone the city's opening hours, offer windows and "today" are read in, e.g. Europe/Minsk. */
+            time_zone: string;
+            /** @description ISO 4217 code every surprise box in the city is priced in, e.g. BYN. */
+            currency_code: string;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1276,6 +1284,10 @@ export interface components {
             name: string;
             slug: string;
             country_code: string;
+            /** @description IANA time zone the city's opening hours, offer windows and "today" are read in, e.g. Europe/Minsk. */
+            time_zone: string;
+            /** @description ISO 4217 code every surprise box in the city is priced in, e.g. BYN. */
+            currency_code: string;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1296,6 +1308,10 @@ export interface components {
             /** @description Supplied by the admin, not derived from name — city names here are frequently Cyrillic. See decisions.md. */
             slug: string;
             country_code: string;
+            /** @description IANA time zone, e.g. Europe/Minsk or Asia/Yekaterinburg. "Local" is refused. Opening hours, offer windows and "today" in the city are read in it. */
+            time_zone: string;
+            /** @description ISO 4217 code, upper-cased by the server. Every surprise box in the city is priced in it. Changing it later does not convert existing prices: each box takes the new currency the next time it is saved. See decisions.md M1-13. */
+            currency_code: string;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1307,6 +1323,10 @@ export interface components {
         UpdateCityRequest: {
             name?: string;
             country_code?: string;
+            /** @description IANA time zone, e.g. Europe/Minsk or Asia/Yekaterinburg. "Local" is refused. Opening hours, offer windows and "today" in the city are read in it. */
+            time_zone?: string;
+            /** @description ISO 4217 code, upper-cased by the server. Every surprise box in the city is priced in it. Changing it later does not convert existing prices: each box takes the new currency the next time it is saved. See decisions.md M1-13. */
+            currency_code?: string;
             /** Format: double */
             lat?: number;
             /** Format: double */
@@ -1566,7 +1586,7 @@ export interface components {
             price_minor?: number | null;
             /** @description The box's worth at full price (shown struck through), greater than price_minor; optional. */
             original_price_minor?: number | null;
-            /** @description ISO 4217 code. Required for kind=surprise_box. */
+            /** @description ISO 4217 code. Optional: a surprise box is always priced in its city's currency, which the server fills in. A code sent must be that currency, or the request fails with 422. See decisions.md M1-13. */
             currency_code?: string | null;
             /** @description Boxes the venue offers each day. Required for kind=surprise_box. */
             daily_quantity?: number | null;
@@ -1591,7 +1611,7 @@ export interface components {
             price_minor?: number | null;
             /** @description The box's worth at full price (shown struck through), greater than price_minor; optional. */
             original_price_minor?: number | null;
-            /** @description ISO 4217 code. */
+            /** @description ISO 4217 code. Optional: every save of a box re-prices it in its city's currency. A code sent must be that currency, or the request fails with 422. */
             currency_code?: string | null;
             /** @description Boxes the venue offers each day. Today's remaining stock moves by the same difference (never below 0). */
             daily_quantity?: number | null;
@@ -1631,6 +1651,10 @@ export interface components {
          * @enum {string}
          */
         ClaimStatus: "active" | "redeemed" | "cancelled" | "expired";
+        RedeemClaimRequest: {
+            /** @description As typed — any case, dash optional ("br7342" is BR-7342). */
+            code: string;
+        };
         CreateClaimRequest: {
             /** Format: uuid */
             offer_id: string;
@@ -1647,7 +1671,7 @@ export interface components {
         Claim: {
             /** Format: uuid */
             id: string;
-            /** @description What the guest shows at the till, e.g. BR-7342. Unique among a place's running claims. */
+            /** @description What the guest shows at the till, e.g. BR-7342 (two letters, four digits). Unique among a place's running claims. In an owner's GET /manage/claims list it is hidden as "••-••••". */
             code: string;
             status: components["schemas"]["ClaimStatus"];
             kind: components["schemas"]["DiscountKind"];
@@ -3728,7 +3752,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemClaimRequest"];
+            };
+        };
         responses: {
             /** @description The redeemed claim. */
             200: {
@@ -3739,10 +3767,12 @@ export interface operations {
                     "application/json": components["schemas"]["VenueClaimEnvelope"];
                 };
             };
+            400: components["responses"]["MalformedBody"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["ClaimNotFound"];
             409: components["responses"]["ClaimConflict"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

@@ -11,6 +11,11 @@ export const cityFormSchema = z.object({
     .min(2, "Код страны — две буквы")
     .max(2, "Код страны — две буквы")
     .transform((value) => value.toUpperCase()),
+  time_zone: z.string().min(1, "Выберите часовой пояс"),
+  currency_code: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/, "Код валюты — три буквы, например RUB")
+    .transform((value) => value.toUpperCase()),
   lat: latitudeSchema,
   lon: longitudeSchema,
 });

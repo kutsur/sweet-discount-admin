@@ -88,3 +88,9 @@ export function usePublicCities() {
     staleTime: 5 * 60 * 1000,
   });
 }
+
+/** The currency a city's boxes are priced in, from the cached public city list. */
+export function useCityCurrency(cityId: string | undefined): string | undefined {
+  const { data } = usePublicCities();
+  return data?.items.find((city) => city.id === cityId)?.currency_code;
+}

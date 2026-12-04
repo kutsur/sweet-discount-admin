@@ -9,10 +9,12 @@ import { UserTypeahead, type UserCandidate } from "../../components/assignees/Us
 import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { CoordinatesField } from "../../components/map/CoordinatesField";
+import { CityRegionFields } from "./CityRegionFields";
 import { cityFormSchema, type CityFormValues } from "./citySchema";
 import { validationDetail } from "../../lib/formErrors";
 import { matchFormField } from "./errorMapping";
 import { useCreateCity, useManagerSearch } from "./queries";
+import { regionDefaults } from "./regionDefaults";
 
 export function CityCreatePage() {
   const navigate = useNavigate();
@@ -27,11 +29,28 @@ export function CityCreatePage() {
     control,
     handleSubmit,
     setError,
+    setValue,
+    getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<CityFormValues>({
     resolver: zodResolver(cityFormSchema),
-    defaultValues: { name: "", slug: "", country_code: "", lat: Number.NaN, lon: Number.NaN },
+    defaultValues: {
+      name: "",
+      slug: "",
+      country_code: "",
+      time_zone: "",
+      currency_code: "",
+      lat: Number.NaN,
+      lon: Number.NaN,
+    },
   });
+
+  // Fill the zone and currency the country implies, unless the admin already chose them.
+  const applyRegionDefaults = (countryCode: string) => {
+    const defaults = regionDefaults(countryCode);
+    if (!getFieldState("time_zone").isDirty) setValue("time_zone", defaults.timeZone ?? "");
+    if (!getFieldState("currency_code").isDirty) setValue("currency_code", defaults.currency ?? "");
+  };
 
   const onSubmit = async (values: CityFormValues) => {
     setGeneralError(null);
@@ -98,8 +117,9 @@ export function CityCreatePage() {
             fullWidth
             error={!!errors.country_code}
             helperText={errors.country_code?.message ?? "Две буквы по ISO 3166-1, например BY"}
-            {...register("country_code")}
+            {...register("country_code", { onChange: (event) => applyRegionDefaults(event.target.value) })}
           />
+          <CityRegionFields control={control} errors={errors} />
           <CoordinatesField control={control} label="Центр города" />
 
           <Box>

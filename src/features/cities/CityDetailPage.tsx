@@ -12,6 +12,7 @@ import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { CoordinatesField } from "../../components/map/CoordinatesField";
 import { formatDate } from "../../lib/formatDate";
+import { CityRegionFields } from "./CityRegionFields";
 import { cityFormSchema } from "./citySchema";
 import { validationDetail } from "../../lib/formErrors";
 import { MANAGER_TEXTS } from "../../components/assignees/assigneeTexts";
@@ -26,7 +27,14 @@ import {
 } from "./queries";
 
 const cityEditSchema = cityFormSchema.omit({ slug: true });
-type CityEditValues = { name: string; country_code: string; lat: number; lon: number };
+type CityEditValues = {
+  name: string;
+  country_code: string;
+  time_zone: string;
+  currency_code: string;
+  lat: number;
+  lon: number;
+};
 
 export function CityDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -52,7 +60,14 @@ export function CityDetailPage() {
 
   useEffect(() => {
     if (city) {
-      reset({ name: city.name, country_code: city.country_code, lat: city.lat, lon: city.lon });
+      reset({
+        name: city.name,
+        country_code: city.country_code,
+        time_zone: city.time_zone,
+        currency_code: city.currency_code,
+        lat: city.lat,
+        lon: city.lon,
+      });
     }
   }, [city, reset]);
 
@@ -78,7 +93,7 @@ export function CityDetailPage() {
       if (err instanceof ApiError && err.code === "validation_failed") {
         const { raw, text: message } = validationDetail(err);
         const field = matchFormField(raw);
-        if (field === "name" || field === "country_code" || field === "lat" || field === "lon") {
+        if (field && field !== "slug" && field !== "manager_ids") {
           setError(field, { message });
           return;
         }
@@ -91,7 +106,7 @@ export function CityDetailPage() {
     <Box sx={{ maxWidth: 640 }}>
       <PageHeader
         title={city.name}
-        subtitle={`${city.country_code} · ${city.slug}`}
+        subtitle={`${city.country_code} · ${city.slug} · ${city.currency_code}`}
         actions={
           <>
             <Button startIcon={<StorefrontIcon />} onClick={() => navigate(`/places?city_id=${city.id}`)}>
@@ -142,6 +157,10 @@ export function CityDetailPage() {
             helperText={errors.country_code?.message}
             {...register("country_code")}
           />
+          <CityRegionFields control={control} errors={errors} disabled={isDeleted} />
+          <Typography variant="body2" color="text.secondary">
+            Новая валюта не пересчитывает цены: каждый бокс перейдёт на неё при следующем сохранении.
+          </Typography>
           <CoordinatesField control={control} label="Центр города" disabled={isDeleted} />
           <Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
             <Typography variant="body2">Создан {formatDate(city.created_at)}</Typography>

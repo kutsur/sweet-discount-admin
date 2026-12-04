@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { formatDate } from "../../lib/formatDate";
+import { useCityCurrency } from "../cities/queries";
 import { DISCOUNT_KINDS } from "./discountKinds";
 import { DiscountForm, type DiscountPayload } from "./DiscountForm";
 import { DiscountStatusChip } from "./DiscountStatusChip";
@@ -22,6 +23,7 @@ export function DiscountDetailPage() {
   const toggleStatus = useUpdateDiscount(id ?? "");
   const deleteDiscount = useDeleteDiscount();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const cityCurrency = useCityCurrency(discount?.city_id);
 
   if (isLoading) {
     return (
@@ -78,6 +80,7 @@ export function DiscountDetailPage() {
         discount={discount}
         submitLabel="Сохранить"
         onSubmit={save}
+        currency={cityCurrency ?? discount.currency_code ?? undefined}
         disabled={isDeleted}
       />
 

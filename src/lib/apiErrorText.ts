@@ -49,7 +49,12 @@ const DETAIL_TEXT: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/price_minor is required/, "Укажите цену бокса."],
   [/price_minor must be between/, "Некорректная цена бокса."],
   [/original_price_minor must be greater/, "Цена без скидки должна быть больше цены бокса."],
+  [
+    /currency_code must be ([A-Z]{3}), the currency of the place's city/,
+    (m) => `Цены в этом городе — в ${m[1]}.`,
+  ],
   [/currency_code must be/, "Некорректный код валюты."],
+  [/time_zone must be|not a known IANA time zone/, "Выберите часовой пояс из списка."],
   [/daily_quantity is required/, "Укажите, сколько боксов в день."],
   [/daily_quantity must be between 0 and (\d+)/, (m) => `Боксов в день — от 0 до ${m[1]}.`],
   [/needs at least one pickup window/, "Укажите хотя бы один интервал выдачи бокса."],

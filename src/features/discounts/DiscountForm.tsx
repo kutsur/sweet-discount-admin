@@ -32,7 +32,7 @@ import { DISCOUNT_KIND_VALUES, DISCOUNT_KINDS } from "./discountKinds";
 import { weekScheduleFromDiscount, weekScheduleToDiscount } from "./discountSchedule";
 import { discountFormSchema, emptyDiscountForm, type DiscountFormValues } from "./discountSchema";
 import { matchFormField } from "./errorMapping";
-import { BOX_CURRENCY, toMinor } from "./money";
+import { toMinor } from "./money";
 
 /**
  * What the form produces. Create sends it with place_id added; update drops kind (immutable)
@@ -61,6 +61,8 @@ interface DiscountFormProps {
   header?: ReactNode;
   submitLabel: string;
   onSubmit: (payload: DiscountPayload) => Promise<unknown>;
+  /** The currency of the place's city, shown beside box prices; unknown until a place is picked. */
+  currency?: string;
   /** Lets the caller route a 422 it owns (place_id) to its own field; return true if handled. */
   onFieldError?: (field: "place_id", message: string) => boolean;
   disabled?: boolean;
@@ -106,6 +108,7 @@ export function DiscountForm({
   header,
   submitLabel,
   onSubmit,
+  currency,
   onFieldError,
   disabled,
 }: DiscountFormProps) {
@@ -242,7 +245,13 @@ export function DiscountForm({
           {...register("title")}
         />
 
-        <DiscountTermsFields kind={kind} control={control} errors={errors} disabled={disabled} />
+        <DiscountTermsFields
+          kind={kind}
+          currency={currency}
+          control={control}
+          errors={errors}
+          disabled={disabled}
+        />
 
         <TextField
           label="Описание"
@@ -370,20 +379,22 @@ function boxPayload(values: DiscountFormValues) {
   return {
     price_minor: toMinor(values.price),
     original_price_minor: Number.isFinite(values.original_price) ? toMinor(values.original_price) : null,
-    currency_code: BOX_CURRENCY,
+    // The server prices a box in its city's currency.
+    currency_code: null,
     daily_quantity: values.daily_quantity,
   };
 }
 
 interface DiscountTermsFieldsProps {
   kind: DiscountKind;
+  currency?: string;
   control: Control<DiscountFormValues>;
   errors: FieldErrors<DiscountFormValues>;
   disabled?: boolean;
 }
 
 /** The kind-specific inputs. A new kind adds a case here and its rules in discountSchema. */
-function DiscountTermsFields({ kind, control, errors, disabled }: DiscountTermsFieldsProps) {
+function DiscountTermsFields({ kind, currency, control, errors, disabled }: DiscountTermsFieldsProps) {
   switch (kind) {
     case "percent_off":
       return (
@@ -422,7 +433,7 @@ function DiscountTermsFields({ kind, control, errors, disabled }: DiscountTermsF
             label="Цена бокса"
             helperText={errors.price?.message ?? "Сколько платит покупатель"}
             error={!!errors.price}
-            adornment={BOX_CURRENCY}
+            adornment={currency}
             step={0.01}
             disabled={disabled}
           />
@@ -432,7 +443,7 @@ function DiscountTermsFields({ kind, control, errors, disabled }: DiscountTermsF
             label="Цена без скидки"
             helperText={errors.original_price?.message ?? "Необязательно, покажем зачёркнутой"}
             error={!!errors.original_price}
-            adornment={BOX_CURRENCY}
+            adornment={currency}
             step={0.01}
             disabled={disabled}
           />
@@ -460,7 +471,7 @@ interface NumberFieldProps {
   label: string;
   helperText: string;
   error: boolean;
-  adornment: string;
+  adornment?: string;
   step: number;
   disabled?: boolean;
 }
@@ -497,7 +508,11 @@ function NumberField({
           helperText={helperText}
           slotProps={{
             htmlInput: { min: 0, step },
-            input: { endAdornment: <InputAdornment position="end">{adornment}</InputAdornment> },
+            input: {
+              endAdornment: adornment ? (
+                <InputAdornment position="end">{adornment}</InputAdornment>
+              ) : undefined,
+            },
           }}
         />
       )}

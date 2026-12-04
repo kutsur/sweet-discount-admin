@@ -5,7 +5,7 @@ import { DISCOUNT_KIND_VALUES } from "./discountKinds";
 /** Mirrors the backend's limits in domain/discount_service.go. */
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_DESCRIPTION_LENGTH = 2000;
-/** In major units (BYN): the backend caps price_minor at 10 000 000. */
+/** In major units of the city's currency: the backend caps price_minor at 10 000 000. */
 export const MAX_BOX_PRICE = 100_000;
 export const MAX_BOX_QUANTITY = 10_000;
 

@@ -9,6 +9,8 @@ const baseCityColumns: GridColDef<AdminCityListItem>[] = [
   { field: "name", headerName: "Название", flex: 1, minWidth: 160, sortable: false, filterable: false },
   { field: "slug", headerName: "Короткое имя", flex: 1, minWidth: 140, sortable: false, filterable: false },
   { field: "country_code", headerName: "Страна", width: 100, sortable: false, filterable: false },
+  { field: "time_zone", headerName: "Часовой пояс", width: 180, sortable: false, filterable: false },
+  { field: "currency_code", headerName: "Валюта", width: 100, sortable: false, filterable: false },
   { field: "lat", headerName: "Широта", width: 110, sortable: false, filterable: false },
   { field: "lon", headerName: "Долгота", width: 110, sortable: false, filterable: false },
   {

@@ -2,7 +2,9 @@ import { Box } from "@mui/material";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { useCityCurrency } from "../cities/queries";
 import { PlacePicker } from "../places/PlacePicker";
+import { usePlace } from "../places/queries";
 import { DiscountForm, type DiscountPayload } from "./DiscountForm";
 import { useCreateDiscount } from "./queries";
 
@@ -14,6 +16,8 @@ export function DiscountCreatePage() {
 
   const [placeId, setPlaceId] = useState(searchParams.get("place_id") ?? "");
   const [placeError, setPlaceError] = useState<string | null>(null);
+  const { data: place } = usePlace(placeId || undefined);
+  const currency = useCityCurrency(place?.city_id);
 
   const submit = async (payload: DiscountPayload) => {
     setPlaceError(null);
@@ -34,6 +38,7 @@ export function DiscountCreatePage() {
       <DiscountForm
         submitLabel="Создать"
         onSubmit={submit}
+        currency={currency}
         onFieldError={(_field, message) => {
           setPlaceError(message);
           return true;
