@@ -137,6 +137,20 @@ export function hasEnabledDay(schedule: WeekSchedule): boolean {
   return WEEKDAYS.some((day) => schedule[day.value]?.enabled);
 }
 
+/** "Ежедневно 09:00–21:00", or the per-day list when the days differ. */
+export function summarizeWeekSchedule(schedule: WeekSchedule): string {
+  const windows = weekScheduleToWindows(schedule);
+  if (windows.length === 0) return "Часы не указаны";
+  const first = windows[0];
+  const daily =
+    windows.length === WEEKDAYS.length &&
+    windows.every((window) => window.start === first.start && window.end === first.end);
+  if (!daily) return formatWindows(windows);
+  return first.start === DAY_START && first.end === DAY_END
+    ? "Круглосуточно"
+    : `Ежедневно ${first.start}–${first.end}`;
+}
+
 /** "Пн 15:00–18:00, Пт 22:00–02:00" — compact, for list cells. */
 export function formatWindows(windows: WeeklyWindow[]): string {
   return windows

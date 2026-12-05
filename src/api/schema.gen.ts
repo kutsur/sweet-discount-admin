@@ -786,6 +786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manage/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quick onboarding — sign a venue up with its first offer and its owner
+         * @description role=admin or role=manager of the city (a manager of another city gets 404 place_not_found). Creates the place already approved, then its first offer (optional) and attaches its owner (optional). The owner is named by email: an unknown email gets a new role=owner account with no password, which signs in with a code sent to that email; an existing role=user account becomes an owner; a staff, blocked or deleted account is refused with 422. The whole request is validated before anything is written, so a 422 creates nothing. See decisions.md M1-14.
+         */
+        post: operations["onboardVenue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manage/discounts": {
         parameters: {
             query?: never;
@@ -1573,9 +1593,42 @@ export interface components {
             data: components["schemas"]["Discount"][];
             meta: components["schemas"]["PaginationMeta"];
         };
+        OnboardingRequest: {
+            place: components["schemas"]["CreatePlaceRequest"];
+            /** @description The first offer, optional. A box is priced in the city's currency. */
+            offer?: components["schemas"]["NewDiscountRequest"] | null;
+            /** @description The venue's owner, optional. */
+            owner?: components["schemas"]["OnboardingOwnerRequest"] | null;
+        };
+        OnboardingOwnerRequest: {
+            /** Format: email */
+            email: string;
+            /** @description Used for a new account, and for an existing one that has no name yet. */
+            display_name?: string;
+        };
+        OnboardingOwner: {
+            /** Format: uuid */
+            user_id: string;
+            email: string;
+            display_name: string;
+            /** @description True for a new account: it has no password and signs in with a code sent to its email. */
+            created: boolean;
+        };
+        OnboardingResult: {
+            place: components["schemas"]["ManagedPlace"];
+            offer: components["schemas"]["Discount"] | null;
+            owner: components["schemas"]["OnboardingOwner"] | null;
+        };
+        OnboardingEnvelope: {
+            data: components["schemas"]["OnboardingResult"];
+            meta: Record<string, never>;
+        };
         CreateDiscountRequest: {
             /** Format: uuid */
             place_id: string;
+        } & components["schemas"]["NewDiscountRequest"];
+        /** @description A new discount's fields other than its place. */
+        NewDiscountRequest: {
             kind: components["schemas"]["DiscountKind"];
             status?: components["schemas"]["DiscountStatus"];
             title: string;
@@ -3422,6 +3475,37 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    onboardVenue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingRequest"];
+            };
+        };
+        responses: {
+            /** @description Venue signed up. */
+            201: {
+                headers: {
+                    /** @description /v1/manage/places/{id} of the new place. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingEnvelope"];
+                };
+            };
+            400: components["responses"]["MalformedBody"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["PlaceNotFound"];
             422: components["responses"]["ValidationFailed"];
         };
     };

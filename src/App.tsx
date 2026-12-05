@@ -14,6 +14,7 @@ import { CityDetailPage } from "./features/cities/CityDetailPage";
 import { DiscountCreatePage } from "./features/discounts/DiscountCreatePage";
 import { DiscountDetailPage } from "./features/discounts/DiscountDetailPage";
 import { DiscountsListPage } from "./features/discounts/DiscountsListPage";
+import { OnboardingPage } from "./features/onboarding/OnboardingPage";
 import { PlaceCreatePage } from "./features/places/PlaceCreatePage";
 import { PlaceDetailPage } from "./features/places/PlaceDetailPage";
 import { PlacesListPage } from "./features/places/PlacesListPage";
@@ -40,6 +41,7 @@ export function App() {
           </Route>
           <Route element={<RequireRole roles={ROLES.placeStaff} />}>
             <Route path="/places/new" element={<PlaceCreatePage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
           </Route>
           <Route element={<RequireRole roles={ROLES.venue} />}>
             <Route path="/places" element={<PlacesListPage />} />

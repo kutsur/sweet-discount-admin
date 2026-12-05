@@ -1,3 +1,4 @@
+import AddBusinessIcon from "@mui/icons-material/AddBusiness";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
 import PeopleIcon from "@mui/icons-material/People";
@@ -17,6 +18,8 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { label: "Пользователи", path: "/users", icon: PeopleIcon, roles: ROLES.admin },
   { label: "Города", path: "/cities", icon: LocationCityIcon, roles: ROLES.admin },
+  // First for a manager, so the console opens on it: signing venues up is their job.
+  { label: "Подключить заведение", path: "/onboarding", icon: AddBusinessIcon, roles: ROLES.placeStaff },
   // /v1/manage/* is scoped server-side: a manager sees their cities, an owner their places.
   { label: "Заведения", path: "/places", icon: StorefrontIcon, roles: ROLES.venue },
   { label: "Скидки", path: "/discounts", icon: LocalOfferIcon, roles: ROLES.venue },

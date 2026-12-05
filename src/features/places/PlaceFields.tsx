@@ -1,8 +1,10 @@
-import { Divider, TextField } from "@mui/material";
+import { Button, Divider, Stack, TextField, Typography } from "@mui/material";
+import { useState } from "react";
 import { ImageField } from "../../components/images/ImageField";
 import { CoordinatesField } from "../../components/map/CoordinatesField";
 import { WeeklyScheduleEditor } from "../../components/schedule/WeeklyScheduleEditor";
 import type { LatLon } from "../../lib/geo";
+import { summarizeWeekSchedule } from "../../lib/weeklySchedule";
 import { CategorySelect } from "./CategorySelect";
 import type { PlaceFormState } from "./usePlaceForm";
 
@@ -11,10 +13,13 @@ interface PlaceFieldsProps {
   disabled?: boolean;
   /** Where the map opens when the place has no point yet — the city's centre. */
   fallbackCenter?: LatLon | null;
+  /** Show the opening hours as one summary line until "Изменить" — for the phone form. */
+  compactHours?: boolean;
 }
 
 /** The editable fields of a place, shared by the create page and the edit form. */
-export function PlaceFields({ state, disabled, fallbackCenter }: PlaceFieldsProps) {
+export function PlaceFields({ state, disabled, fallbackCenter, compactHours }: PlaceFieldsProps) {
+  const [hoursOpen, setHoursOpen] = useState(!compactHours);
   const {
     form: {
       register,
@@ -70,14 +75,28 @@ export function PlaceFields({ state, disabled, fallbackCenter }: PlaceFieldsProp
 
       <Divider />
 
-      <WeeklyScheduleEditor
-        title="Часы работы"
-        offLabel="Выходной"
-        value={state.schedule}
-        onChange={state.setSchedule}
-        disabled={disabled}
-        error={fieldErrors.opening_hours ?? null}
-      />
+      {hoursOpen || state.fieldErrors.opening_hours ? (
+        <WeeklyScheduleEditor
+          title="Часы работы"
+          offLabel="Выходной"
+          value={state.schedule}
+          onChange={state.setSchedule}
+          disabled={disabled}
+          error={fieldErrors.opening_hours ?? null}
+        />
+      ) : (
+        <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Stack spacing={0.25}>
+            <Typography variant="subtitle2">Часы работы</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {summarizeWeekSchedule(state.schedule)}
+            </Typography>
+          </Stack>
+          <Button onClick={() => setHoursOpen(true)} disabled={disabled}>
+            Изменить
+          </Button>
+        </Stack>
+      )}
     </>
   );
 }
