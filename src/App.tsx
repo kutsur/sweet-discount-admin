@@ -15,6 +15,8 @@ import { DiscountCreatePage } from "./features/discounts/DiscountCreatePage";
 import { DiscountDetailPage } from "./features/discounts/DiscountDetailPage";
 import { DiscountsListPage } from "./features/discounts/DiscountsListPage";
 import { OnboardingPage } from "./features/onboarding/OnboardingPage";
+import { RedeemPage } from "./features/redeem/RedeemPage";
+import { StatsPage } from "./features/stats/StatsPage";
 import { PlaceCreatePage } from "./features/places/PlaceCreatePage";
 import { PlaceDetailPage } from "./features/places/PlaceDetailPage";
 import { PlacesListPage } from "./features/places/PlacesListPage";
@@ -49,6 +51,8 @@ export function App() {
             <Route path="/discounts" element={<DiscountsListPage />} />
             <Route path="/discounts/new" element={<DiscountCreatePage />} />
             <Route path="/discounts/:id" element={<DiscountDetailPage />} />
+            <Route path="/stats" element={<StatsPage />} />
+            <Route path="/redeem" element={<RedeemPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

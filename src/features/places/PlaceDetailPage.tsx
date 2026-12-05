@@ -37,7 +37,8 @@ export function PlaceDetailPage() {
   const rejectPlace = useRejectPlace(id ?? "");
   const addOwner = useAddPlaceOwner(id ?? "");
   const removeOwner = useRemovePlaceOwner(id ?? "");
-  // An owner may read the place and run its discounts, but never edit or moderate it.
+  // An owner edits their place and runs its discounts; moderation, owners and
+  // deletion stay with admins and city managers.
   const canManage = useHasRole(ROLES.placeStaff);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -128,7 +129,7 @@ export function PlaceDetailPage() {
         </Paper>
       )}
 
-      <PlaceEditForm key={place.id} place={place} cityName={cityName} readOnly={!canManage} />
+      <PlaceEditForm key={place.id} place={place} cityName={cityName} />
 
       <AssigneesCard
         title="Владельцы"

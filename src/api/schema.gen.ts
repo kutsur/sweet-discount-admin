@@ -647,7 +647,7 @@ export interface paths {
         };
         /**
          * Get one place, including a soft-deleted or non-approved one
-         * @description Audit view, matching GetCityByID's convention — returns the place regardless of status or deleted_at, subject to the same city-scope check as every other /manage/places/* call. role=owner may read (only) the places they own; every mutating /manage/places/* call is admin/manager-only and answers an owner with 403.
+         * @description Audit view, matching GetCityByID's convention — returns the place regardless of status or deleted_at, subject to the same city-scope check as every other /manage/places/* call. role=owner may read and edit (PATCH) only the places they own; create, delete, approve, reject and owners are admin/manager-only and answer an owner with 403.
          */
         get: operations["getManagedPlace"];
         put?: never;
@@ -661,7 +661,7 @@ export interface paths {
         head?: never;
         /**
          * Partially update a place
-         * @description A nil/omitted field leaves the corresponding value unchanged. category_ids and opening_hours, when present (even as an empty array), fully replace the existing set. There is no city_id field — a place cannot change city, see decisions.md M1-04 #9; sending one is rejected as an unknown field (400 malformed_body).
+         * @description A nil/omitted field leaves the corresponding value unchanged. category_ids and opening_hours, when present (even as an empty array), fully replace the existing set. There is no city_id field — a place cannot change city, see decisions.md M1-04 #9; sending one is rejected as an unknown field (400 malformed_body). role=admin, role=manager of the city, or role=owner of the place (M1-15) — an owner edits every field here; status stays with approve/reject. Anyone else gets 404 place_not_found.
          */
         patch: operations["updateManagedPlace"];
         trace?: never;
@@ -780,6 +780,26 @@ export interface paths {
          * @description role=admin, role=manager or role=owner. Two steps: upload here, then send the returned id as image_id when creating or updating a place or a discount. The file is validated (JPEG or PNG, at most 2000×2000 px — checked before decoding), stripped of metadata such as EXIF, downscaled to at most 1600 px and re-encoded as JPEG. See decisions.md M1-07.
          */
         post: operations["uploadImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visits statistics — claims taken, redeemed and missed
+         * @description role=admin (every place), role=manager (their cities' places) or role=owner (their own places). Counts the claims taken on each venue-local day of the period, inclusive, and what became of them. expired counts the guests who never came, a running claim past its expiry included. A place outside the caller's scope counts as nothing. days lists every day of the period, empty ones as zeroes; offers lists at most 50, the most taken first. See decisions.md M1-15.
+         */
+        get: operations["getVisitStats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1592,6 +1612,39 @@ export interface components {
         DiscountListEnvelope: {
             data: components["schemas"]["Discount"][];
             meta: components["schemas"]["PaginationMeta"];
+        };
+        VisitCounts: {
+            taken: number;
+            redeemed: number;
+            cancelled: number;
+            /** @description Guests who never came. */
+            expired: number;
+            /** @description Still running. */
+            active: number;
+        };
+        DayVisits: {
+            /** Format: date */
+            date: string;
+        } & components["schemas"]["VisitCounts"];
+        OfferVisits: {
+            /** Format: uuid */
+            discount_id: string;
+            title: string;
+            kind: components["schemas"]["DiscountKind"];
+            place_name: string;
+        } & components["schemas"]["VisitCounts"];
+        VisitStats: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["VisitCounts"];
+            days: components["schemas"]["DayVisits"][];
+            offers: components["schemas"]["OfferVisits"][];
+        };
+        VisitStatsEnvelope: {
+            data: components["schemas"]["VisitStats"];
+            meta: Record<string, never>;
         };
         OnboardingRequest: {
             place: components["schemas"]["CreatePlaceRequest"];
@@ -3475,6 +3528,34 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getVisitStats: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description At most 366 days after from, inclusive. */
+                to: string;
+                place_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The period's statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitStatsEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
         };
     };

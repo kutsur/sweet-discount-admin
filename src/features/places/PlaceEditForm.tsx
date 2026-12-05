@@ -10,8 +10,6 @@ import { usePlaceForm } from "./usePlaceForm";
 interface PlaceEditFormProps {
   place: ManagedPlace;
   cityName?: string;
-  /** View-only, for a role that may read the place but not change it (an owner). */
-  readOnly?: boolean;
 }
 
 /**
@@ -19,9 +17,9 @@ interface PlaceEditFormProps {
  * loaded place once, on mount, rather than re-synced by an effect on each refetch,
  * so a background refetch can't overwrite what the user is typing.
  */
-export function PlaceEditForm({ place, cityName, readOnly }: PlaceEditFormProps) {
+export function PlaceEditForm({ place, cityName }: PlaceEditFormProps) {
   const updatePlace = useUpdatePlace(place.id);
-  const locked = readOnly || Boolean(place.deleted_at);
+  const locked = Boolean(place.deleted_at);
 
   const state = usePlaceForm({
     values: {
@@ -58,13 +56,16 @@ export function PlaceEditForm({ place, cityName, readOnly }: PlaceEditFormProps)
           <Typography variant="body2">Изменено {formatDate(place.updated_at)}</Typography>
         </Stack>
 
-        {!readOnly && (
-          <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
-            <Button type="submit" variant="contained" disabled={locked || updatePlace.isPending}>
-              Сохранить
-            </Button>
-          </Stack>
-        )}
+        <Stack direction="row" spacing={2} sx={{ justifyContent: "flex-end", alignItems: "center" }}>
+          {updatePlace.isSuccess && (
+            <Typography variant="body2" color="success.main">
+              Изменения сохранены
+            </Typography>
+          )}
+          <Button type="submit" variant="contained" disabled={locked || updatePlace.isPending}>
+            Сохранить
+          </Button>
+        </Stack>
       </Stack>
     </Paper>
   );

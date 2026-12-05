@@ -1,5 +1,7 @@
 import AddBusinessIcon from "@mui/icons-material/AddBusiness";
+import BarChartIcon from "@mui/icons-material/BarChart";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
+import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
 import PeopleIcon from "@mui/icons-material/People";
 import StorefrontIcon from "@mui/icons-material/Storefront";
@@ -23,6 +25,8 @@ export const navItems: NavItem[] = [
   // /v1/manage/* is scoped server-side: a manager sees their cities, an owner their places.
   { label: "Заведения", path: "/places", icon: StorefrontIcon, roles: ROLES.venue },
   { label: "Скидки", path: "/discounts", icon: LocalOfferIcon, roles: ROLES.venue },
+  { label: "Выдача по коду", path: "/redeem", icon: QrCodeScannerIcon, roles: ROLES.venue },
+  { label: "Статистика", path: "/stats", icon: BarChartIcon, roles: ROLES.venue },
 ];
 
 export function navItemsFor(role: Role | undefined): NavItem[] {
