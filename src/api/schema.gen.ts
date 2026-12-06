@@ -468,6 +468,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cities/{slug}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every approved place of a city for the client app's map
+         * @description Public, like the city feed. Every approved, non-deleted place of the city with its coordinates, ordered by id, at most 2000. today sums up what the place offers right now: discount is its best percent_off among active offers within their dates whose window runs today, box its cheapest surprise box still on sale today and the boxes left across all of them; each is null when there is none. "Today" and "now" are the city's local wall clock. Filtering (boxes only, discounts only, a category, only places with offers) is left to the client. See decisions.md M1-10.
+         */
+        get: operations["getCityMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cities/{slug}/categories": {
         parameters: {
             query?: never;
@@ -1936,6 +1956,40 @@ export interface components {
             /** Format: int64 */
             offers_total: number;
         };
+        /** @description A place as the map shows it. open_now is null when the place has no opening hours on record. */
+        MapPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string | null;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /** @description The place's cover, or null. */
+            image: components["schemas"]["Image"] | null;
+            categories: components["schemas"]["PlaceCategory"][];
+            open_now: components["schemas"]["OpenStatus"] | null;
+            today: components["schemas"]["MapToday"];
+        };
+        MapToday: {
+            discount: {
+                max_percent_off: number;
+            } | null;
+            box: {
+                min_price_minor: number;
+                /** @description ISO 4217, the city's currency. */
+                currency_code: string;
+                left: number;
+            } | null;
+        };
+        CityMap: {
+            places: components["schemas"]["MapPlace"][];
+        };
+        CityMapEnvelope: {
+            data: components["schemas"]["CityMap"];
+            meta: Record<string, never>;
+        };
         CityFeedEnvelope: {
             data: components["schemas"]["CityFeed"];
             meta: Record<string, never>;
@@ -2925,6 +2979,37 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getCityMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The city's places for the map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityMapEnvelope"];
+                };
+            };
+            /** @description No non-deleted city has this slug. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listCityCategories: {
