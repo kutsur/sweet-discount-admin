@@ -7,6 +7,12 @@ import { DISCOUNT_KINDS } from "./discountKinds";
 import { formatDiscountSchedule } from "./discountSchedule";
 import { DiscountStatusChip } from "./DiscountStatusChip";
 
+/** "2 из 5" for a box, "—" for a percent-off discount. */
+export function formatLeftToday(discount: Discount): string {
+  if (discount.left_today === null || discount.daily_quantity === null) return "—";
+  return `${discount.left_today} из ${discount.daily_quantity}`;
+}
+
 function formatPeriod(discount: Discount): string {
   if (!discount.starts_on && !discount.ends_on) return "Бессрочно";
   if (!discount.ends_on) return `С ${formatCalendarDate(discount.starts_on)}`;
@@ -34,10 +40,20 @@ export function buildDiscountColumns({
     {
       field: "value",
       headerName: "Размер",
-      width: 90,
+      width: 120,
       sortable: false,
       filterable: false,
       valueGetter: (_value, row) => DISCOUNT_KINDS[row.kind].formatValue(row),
+    },
+    {
+      field: "left_today",
+      headerName: "Осталось",
+      width: 110,
+      sortable: false,
+      filterable: false,
+      description:
+        "Боксы, которые ещё можно забронировать сегодня. После полуночи, пока идёт ночное окно выдачи, — остаток вчерашнего дня",
+      valueGetter: (_value, row) => formatLeftToday(row),
     },
     {
       field: "schedule",

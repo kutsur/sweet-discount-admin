@@ -251,6 +251,7 @@ export function DiscountForm({
           control={control}
           errors={errors}
           disabled={disabled}
+          leftToday={discount?.left_today ?? null}
         />
 
         <TextField
@@ -391,10 +392,24 @@ interface DiscountTermsFieldsProps {
   control: Control<DiscountFormValues>;
   errors: FieldErrors<DiscountFormValues>;
   disabled?: boolean;
+  /** A saved box's stock for its current day; null for a new offer. */
+  leftToday: number | null;
+}
+
+function dailyQuantityHint(leftToday: number | null): string {
+  const base = "Столько можно забронировать каждый день";
+  return leftToday === null ? base : `${base}. Сейчас осталось: ${leftToday}`;
 }
 
 /** The kind-specific inputs. A new kind adds a case here and its rules in discountSchema. */
-function DiscountTermsFields({ kind, currency, control, errors, disabled }: DiscountTermsFieldsProps) {
+function DiscountTermsFields({
+  kind,
+  currency,
+  control,
+  errors,
+  disabled,
+  leftToday,
+}: DiscountTermsFieldsProps) {
   switch (kind) {
     case "percent_off":
       return (
@@ -451,10 +466,7 @@ function DiscountTermsFields({ kind, currency, control, errors, disabled }: Disc
             control={control}
             name="daily_quantity"
             label="Боксов в день"
-            helperText={
-              errors.daily_quantity?.message ??
-              "Столько можно забронировать каждый день — счётчик обновляется в полночь"
-            }
+            helperText={errors.daily_quantity?.message ?? dailyQuantityHint(leftToday)}
             error={!!errors.daily_quantity}
             adornment="шт."
             step={1}

@@ -904,7 +904,7 @@ export interface paths {
         };
         /**
          * The signed-in user's wallet
-         * @description state=active (default) lists running claims, soonest to expire first; state=history lists redeemed, cancelled and expired ones, newest first.
+         * @description state=active (default) lists running claims, soonest to expire first; state=history lists redeemed, cancelled and expired ones the user has not cleared (DELETE /me/claims/history), newest first.
          */
         get: operations["listMyClaims"];
         put?: never;
@@ -914,6 +914,26 @@ export interface paths {
          */
         post: operations["createClaim"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/claims/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Clear the signed-in user's wallet history
+         * @description Hides every done claim of the user — redeemed, cancelled, or past its expiry — from their wallet (state=history). Nothing is deleted: the venue's list and its statistics keep the claims, and running claims stay. Answers how many claims were hidden. See decisions.md M1-16.
+         */
+        delete: operations["clearMyClaimHistory"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1603,6 +1623,8 @@ export interface components {
             currency_code: string | null;
             /** @description Boxes the venue offers each day; today's stock resets to it at the city's local midnight. Set for kind=surprise_box, null otherwise. */
             daily_quantity: number | null;
+            /** @description Boxes still to be had on the box's current day in its city: the day of its window running or still ahead — yesterday's while an overnight window runs past midnight, as booking takes them. Read-only. Set for kind=surprise_box, null otherwise. See decisions.md M1-16. */
+            left_today: number | null;
             status: components["schemas"]["DiscountStatus"];
             /**
              * Format: date
@@ -3886,6 +3908,32 @@ export interface operations {
             404: components["responses"]["OfferNotFound"];
             409: components["responses"]["ClaimConflict"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    clearMyClaimHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history is cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            hidden: number;
+                        };
+                        meta: Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
     getMyClaim: {
