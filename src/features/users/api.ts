@@ -4,6 +4,8 @@ import type { components } from "../../api/schema.gen";
 
 export type AdminUser = components["schemas"]["AdminUser"];
 export type Role = components["schemas"]["Role"];
+/** What PATCH /admin/users/{id}/role accepts: every role but cashier (D-003). */
+export type AssignableRole = components["schemas"]["ChangeRoleRequest"]["role"];
 
 export interface ListUsersParams {
   limit: number;
@@ -26,7 +28,7 @@ export function activateUser(id: string) {
   return unwrap<{ activated: true }>(api.POST("/admin/users/{id}/activate", { params: { path: { id } } }));
 }
 
-export function changeUserRole(id: string, role: Role) {
+export function changeUserRole(id: string, role: AssignableRole) {
   return unwrap<AdminUser>(
     api.PATCH("/admin/users/{id}/role", { params: { path: { id } }, body: { role } }),
   );

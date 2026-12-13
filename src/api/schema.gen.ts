@@ -248,7 +248,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the signed-in user's own account
-         * @description For good, at once. Running bookings and codes are cancelled (a box goes back to its day's stock); the email, name, password, Google/Apple sign-ins, push tokens and sessions are erased; venue roles (owner, cashier) are dropped. Past claims stay with the venues, no longer tied to a person, so their statistics hold. An admin cannot delete their own account this way. See decisions.md M1-17.
+         * @description For good, at once. Running bookings and codes are cancelled (a box goes back to its day's stock); the email, name, password, Google/Apple sign-ins, push tokens and sessions are erased; venue roles (owner, cashier) are dropped. Past claims stay with the venues, no longer tied to a person, so their statistics hold. An admin cannot delete their own account this way. See D-001.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -353,7 +353,7 @@ export interface paths {
         head?: never;
         /**
          * Change a user's role
-         * @description An admin may not demote themselves away from admin — see decisions.md.
+         * @description An admin may not demote themselves away from admin — see decisions.md. A cashier is not assigned here: it exists only through a place's cashier list (POST /manage/places/{id}/cashiers, D-003), so role=cashier is 422 validation_failed. Changing a cashier to any other role also takes them off every place they worked the till of.
          */
         patch: operations["changeUserRoleAdmin"];
         trace?: never;
@@ -779,7 +779,7 @@ export interface paths {
         };
         /**
          * The default legal documents
-         * @description Public. The links the app shows when the selected city has none of its own (City.privacy_url / terms_url). Each is null when the server has none set (LEGAL_PRIVACY_URL, LEGAL_TERMS_URL). See decisions.md M1-17.
+         * @description Public. The links the app shows when the selected city has none of its own (City.privacy_url / terms_url). Each is null when the server has none set (LEGAL_PRIVACY_URL, LEGAL_TERMS_URL). See D-002.
          */
         get: operations["getLegalLinks"];
         put?: never;
@@ -800,7 +800,7 @@ export interface paths {
         get?: never;
         /**
          * Register this device for push notifications
-         * @description Idempotent. A token already registered to someone else moves to the caller — one device, one signed-in account. See decisions.md M1-17.
+         * @description Idempotent. A token already registered to someone else moves to the caller — one device, one signed-in account. See D-004.
          */
         put: operations["registerPushToken"];
         post?: never;
@@ -823,7 +823,7 @@ export interface paths {
         };
         /**
          * The cashiers of a place
-         * @description Anyone who may run the place's offers: its owner, a manager of its city, an admin. Oldest first. See decisions.md M1-17.
+         * @description Anyone who may run the place's offers: its owner, a manager of its city, an admin. Oldest first. See D-003.
          */
         get: operations["listPlaceCashiers"];
         put?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
         };
         /**
          * Who claimed the offers of the places the caller operates
-         * @description role=admin (all), role=manager (their cities' places), role=owner (their places); newest first. An owner sees each user's email masked ("n***@example.com") and no codes — code is "••-••••": the code is what the guest shows at the till, and redeeming takes it. status filters by the effective status — a running claim past its expiry is expired.
+         * @description role=admin (all), role=manager (their cities' places), role=owner (their places), role=cashier (the places they work the till of); newest first. An owner or a cashier sees each user's email masked ("n***@example.com") and no codes — code is "••-••••": the code is what the guest shows at the till, and redeeming takes it. status filters by the effective status — a running claim past its expiry is expired.
          */
         get: operations["listVenueClaims"];
         put?: never;
@@ -1097,7 +1097,7 @@ export interface paths {
         };
         /**
          * Find a claim by the code a guest shows
-         * @description The latest claim with this code among the places the caller operates. The code is read in any case, with or without the dash ("br7342" is BR-7342); one that cannot be a code is 422. Not found — or at a place the caller does not operate — is 404 claim_not_found.
+         * @description role=admin, role=manager, role=owner or role=cashier. The latest claim with this code among the places the caller operates — a cashier's, the places they work the till of. The code is read in any case, with or without the dash ("br7342" is BR-7342); one that cannot be a code is 422. Not found — or at a place the caller does not operate — is 404 claim_not_found.
          */
         get: operations["lookupVenueClaim"];
         put?: never;
@@ -1119,7 +1119,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a claim handed over
-         * @description The box is picked up, the discount applied. Takes the code the guest shows; a code that is not this claim's is 404 claim_not_found, like a claim the caller may not see. Only a running claim — otherwise 409 claim_not_active with details.status.
+         * @description role=admin, role=manager, role=owner or role=cashier of the claim's place. The box is picked up, the discount applied. Takes the code the guest shows; a code that is not this claim's is 404 claim_not_found, like a claim the caller may not see. Only a running claim — otherwise 409 claim_not_active with details.status.
          */
         post: operations["redeemVenueClaim"];
         delete?: never;
@@ -1322,7 +1322,7 @@ export interface components {
             meta: Record<string, never>;
         };
         /**
-         * @description cashier hands offers over at the till of the places it is attached to (place_cashiers) and nothing else. See decisions.md M1-17.
+         * @description cashier hands offers over at the till of the places it is attached to (place_cashiers) and nothing else. See D-003; the value itself is D-005.
          * @enum {string}
          */
         Role: "user" | "moderator" | "manager" | "admin" | "owner" | "cashier";
@@ -1358,7 +1358,11 @@ export interface components {
             meta: components["schemas"]["PaginationMeta"];
         };
         ChangeRoleRequest: {
-            role: components["schemas"]["Role"];
+            /**
+             * @description Any role but cashier, which only a place's cashier list gives (D-003).
+             * @enum {string}
+             */
+            role: "user" | "moderator" | "manager" | "admin" | "owner";
         };
         Activated: {
             /** @enum {boolean} */
@@ -1406,7 +1410,7 @@ export interface components {
             currency_code: string;
             /**
              * Format: uri
-             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See D-002.
              */
             privacy_url: string | null;
             /**
@@ -1485,7 +1489,7 @@ export interface components {
             currency_code: string;
             /**
              * Format: uri
-             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See D-002.
              */
             privacy_url: string | null;
             /**
@@ -1546,7 +1550,7 @@ export interface components {
             currency_code: string;
             /**
              * Format: uri
-             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See D-002.
              */
             privacy_url?: string | null;
             /**
@@ -1571,7 +1575,7 @@ export interface components {
             currency_code?: string;
             /**
              * Format: uri
-             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See D-002.
              */
             privacy_url?: string | null;
             /**
@@ -1991,7 +1995,7 @@ export interface components {
         Claim: {
             /** Format: uuid */
             id: string;
-            /** @description What the guest shows at the till, e.g. BR-7342 (two letters, four digits). Unique among a place's running claims. In an owner's GET /manage/claims list it is hidden as "••-••••". */
+            /** @description What the guest shows at the till, e.g. BR-7342 (two letters, four digits). Unique among a place's running claims. In an owner's or a cashier's GET /manage/claims list it is hidden as "••-••••". */
             code: string;
             status: components["schemas"]["ClaimStatus"];
             kind: components["schemas"]["DiscountKind"];
@@ -2024,7 +2028,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             display_name: string;
-            /** @description Masked ("n***@example.com") for role=owner. */
+            /** @description Masked ("n***@example.com") for role=owner and role=cashier. */
             email: string;
         };
         /** @description A claim as venue staff see it — who took it too. */

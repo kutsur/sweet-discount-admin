@@ -19,7 +19,7 @@ import { ConfirmDialog } from "../../components/feedback/ConfirmDialog";
 import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { formatDate } from "../../lib/formatDate";
-import type { Role } from "./api";
+import type { AssignableRole, Role } from "./api";
 import {
   useActivateUser,
   useBlockUser,
@@ -99,7 +99,7 @@ export function UserDetailPage() {
               label="Роль"
               value={user.role}
               disabled={changeRole.isPending}
-              onChange={(event) => changeRole.mutate(event.target.value as Role)}
+              onChange={(event) => changeRole.mutate(event.target.value as AssignableRole)}
             >
               {ROLE_OPTIONS.map((role) => (
                 <MenuItem key={role} value={role}>
