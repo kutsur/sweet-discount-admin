@@ -246,7 +246,11 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete the signed-in user's own account
+         * @description For good, at once. Running bookings and codes are cancelled (a box goes back to its day's stock); the email, name, password, Google/Apple sign-ins, push tokens and sessions are erased; venue roles (owner, cashier) are dropped. Past claims stay with the venues, no longer tied to a person, so their statistics hold. An admin cannot delete their own account this way. See decisions.md M1-17.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         /**
@@ -766,6 +770,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The default legal documents
+         * @description Public. The links the app shows when the selected city has none of its own (City.privacy_url / terms_url). Each is null when the server has none set (LEGAL_PRIVACY_URL, LEGAL_TERMS_URL). See decisions.md M1-17.
+         */
+        get: operations["getLegalLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register this device for push notifications
+         * @description Idempotent. A token already registered to someone else moves to the caller — one device, one signed-in account. See decisions.md M1-17.
+         */
+        put: operations["registerPushToken"];
+        post?: never;
+        /**
+         * Stop push notifications to this device
+         * @description Idempotent; for when the user switches notifications off or signs out.
+         */
+        delete: operations["unregisterPushToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/places/{id}/cashiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cashiers of a place
+         * @description Anyone who may run the place's offers: its owner, a manager of its city, an admin. Oldest first. See decisions.md M1-17.
+         */
+        get: operations["listPlaceCashiers"];
+        put?: never;
+        /**
+         * Add a cashier to a place by email
+         * @description Idempotent. An email nobody uses yet gets a new account, which signs in by email code; a user becomes a cashier. An account that already runs venues or cities (owner, manager, admin) cannot be a cashier: 409 cashier_role_conflict. A cashier hands offers over at the till of their places and does nothing else.
+         */
+        post: operations["addPlaceCashier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/places/{id}/cashiers/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a cashier off a place
+         * @description Idempotent. A cashier left with no place goes back to role=user.
+         */
+        delete: operations["removePlaceCashier"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manage/owner-candidates": {
         parameters: {
             query?: never;
@@ -1229,8 +1321,11 @@ export interface components {
             data: components["schemas"]["Reset"];
             meta: Record<string, never>;
         };
-        /** @enum {string} */
-        Role: "user" | "moderator" | "manager" | "admin" | "owner";
+        /**
+         * @description cashier hands offers over at the till of the places it is attached to (place_cashiers) and nothing else. See decisions.md M1-17.
+         * @enum {string}
+         */
+        Role: "user" | "moderator" | "manager" | "admin" | "owner" | "cashier";
         AdminUser: {
             /** Format: uuid */
             id: string;
@@ -1309,12 +1404,59 @@ export interface components {
             time_zone: string;
             /** @description ISO 4217 code every surprise box in the city is priced in, e.g. BYN. */
             currency_code: string;
+            /**
+             * Format: uri
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             */
+            privacy_url: string | null;
+            /**
+             * Format: uri
+             * @description The city's terms of use, an http(s) link; null falls back as privacy_url.
+             */
+            terms_url: string | null;
             /** Format: double */
             lat: number;
             /** Format: double */
             lon: number;
             /** Format: date-time */
             created_at: string;
+        };
+        LegalLinks: {
+            /** Format: uri */
+            privacy_url: string | null;
+            /** Format: uri */
+            terms_url: string | null;
+        };
+        LegalLinksEnvelope: {
+            data: components["schemas"]["LegalLinks"];
+            meta: Record<string, never>;
+        };
+        PushTokenRequest: {
+            /** @description The Expo push token, "ExponentPushToken[…]". */
+            token: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+        };
+        AddCashierRequest: {
+            /** Format: email */
+            email: string;
+        };
+        Cashier: {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: email */
+            email: string;
+            display_name: string;
+            /** Format: date-time */
+            added_at: string;
+        };
+        CashierEnvelope: {
+            data: components["schemas"]["Cashier"];
+            meta: Record<string, never>;
+        };
+        CashierListEnvelope: {
+            data: components["schemas"]["Cashier"][];
+            meta: Record<string, never>;
         };
         CityListEnvelope: {
             data: components["schemas"]["City"][];
@@ -1341,6 +1483,16 @@ export interface components {
             time_zone: string;
             /** @description ISO 4217 code every surprise box in the city is priced in, e.g. BYN. */
             currency_code: string;
+            /**
+             * Format: uri
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             */
+            privacy_url: string | null;
+            /**
+             * Format: uri
+             * @description The city's terms of use, an http(s) link; null falls back as privacy_url.
+             */
+            terms_url: string | null;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1392,6 +1544,16 @@ export interface components {
             time_zone: string;
             /** @description ISO 4217 code, upper-cased by the server. Every surprise box in the city is priced in it. Changing it later does not convert existing prices: each box takes the new currency the next time it is saved. See decisions.md M1-13. */
             currency_code: string;
+            /**
+             * Format: uri
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             */
+            privacy_url?: string | null;
+            /**
+             * Format: uri
+             * @description The city's terms of use, an http(s) link; null falls back as privacy_url.
+             */
+            terms_url?: string | null;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1407,6 +1569,16 @@ export interface components {
             time_zone?: string;
             /** @description ISO 4217 code, upper-cased by the server. Every surprise box in the city is priced in it. Changing it later does not convert existing prices: each box takes the new currency the next time it is saved. See decisions.md M1-13. */
             currency_code?: string;
+            /**
+             * Format: uri
+             * @description The city's privacy policy, an http(s) link. null — the app falls back to GET /legal. Lets each market carry its own documents. See decisions.md M1-17.
+             */
+            privacy_url?: string | null;
+            /**
+             * Format: uri
+             * @description The city's terms of use, an http(s) link; null falls back as privacy_url.
+             */
+            terms_url?: string | null;
             /** Format: double */
             lat?: number;
             /** Format: double */
@@ -2627,6 +2799,34 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is deleted; its tokens no longer work. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description An admin's own account — another admin deletes it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     updateMe: {
         parameters: {
             query?: never;
@@ -3571,6 +3771,165 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Owner detached (or already was). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["PlaceNotFound"];
+        };
+    };
+    getLegalLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The default links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalLinksEnvelope"];
+                };
+            };
+        };
+    };
+    registerPushToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["MalformedBody"];
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    unregisterPushToken: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unregistered (or never was). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listPlaceCashiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 of the target place. */
+                id: components["parameters"]["PlaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place's cashiers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierListEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["PlaceNotFound"];
+        };
+    };
+    addPlaceCashier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 of the target place. */
+                id: components["parameters"]["PlaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCashierRequest"];
+            };
+        };
+        responses: {
+            /** @description The cashier, as the place now has them. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierEnvelope"];
+                };
+            };
+            400: components["responses"]["MalformedBody"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["PlaceNotFound"];
+            /** @description The account runs venues or cities already (cashier_role_conflict). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    removePlaceCashier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description UUIDv7 of the target place. */
+                id: components["parameters"]["PlaceIdPath"];
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (or never was). */
             204: {
                 headers: {
                     [name: string]: unknown;

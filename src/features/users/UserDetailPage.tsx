@@ -33,7 +33,8 @@ import { StatusChip } from "./StatusChip";
 
 // Every role, manager included — the list used to leave it out, so a manager could
 // only be created through the database.
-const ROLE_OPTIONS = Object.keys(ROLE_LABEL) as Role[];
+// A cashier is made on a place's page, by its owner — never by changing a role here.
+const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).filter((role) => role !== "cashier");
 
 export function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
