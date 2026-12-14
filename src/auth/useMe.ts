@@ -26,7 +26,14 @@ export function useMe() {
     staleTime: 5 * 60 * 1000,
   });
 
-  return { me: query.data, role: query.data?.role, isLoading: query.isPending, error: query.error };
+  return {
+    me: query.data,
+    role: query.data?.role,
+    isLoading: query.isPending,
+    error: query.error,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
 }
 
 /** Shorthand for "may the current user see this?" — false while the role is loading. */
