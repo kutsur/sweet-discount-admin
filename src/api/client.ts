@@ -1,6 +1,7 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
 import { accessTokenRefreshed } from "../auth/authSlice";
+import { withRefreshLock } from "../auth/refreshLock";
 import { endSession, sessionEpoch } from "../auth/session";
 import { tokenStorage } from "../auth/tokenStorage";
 import { store } from "../store";
@@ -42,8 +43,21 @@ function refusalResponse(response: Response, error: unknown): Response {
   return new Response(JSON.stringify(error ?? null), { status, headers });
 }
 
-async function performRefresh(): Promise<RefreshResult> {
+function performRefresh(): Promise<RefreshResult> {
   const startedIn = sessionEpoch();
+  return withRefreshLock(() => refreshUnderLock(startedIn));
+}
+
+async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
+  // The session ended here while this waited for the lock: there is nothing of it to refresh.
+  if (sessionEpoch() !== startedIn) {
+    return { outcome: "ended" };
+  }
+
+  // Read under the lock, not before it: another tab may have rotated the token meanwhile,
+  // and the one it replaced is spent. That rotation does not save this tab the request —
+  // access tokens stay in each tab's memory, never in storage — so it refreshes as well,
+  // with the token that is current now.
   const refreshToken = tokenStorage.load()?.refreshToken;
   if (!refreshToken) {
     // Nothing to refresh with (logged out in another tab, storage unavailable): over.
@@ -87,7 +101,8 @@ let inFlight: { epoch: number; promise: Promise<RefreshResult> } | null = null;
 /**
  * Shares one in-flight refresh across concurrent 401s. Two refreshes with the same token
  * count as reuse, and the API answers reuse by revoking the whole login — so this tab
- * never sends a second one while the first is out. A new session gets its own.
+ * never sends a second one while the first is out, and waits for other tabs' to finish
+ * (withRefreshLock). A new session gets its own.
  */
 export function refreshSession(): Promise<RefreshResult> {
   if (!inFlight || inFlight.epoch !== sessionEpoch()) {
