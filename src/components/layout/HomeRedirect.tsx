@@ -2,11 +2,12 @@ import { Box, CircularProgress } from "@mui/material";
 import { Navigate } from "react-router";
 import { useMe } from "../../auth/useMe";
 import { ForbiddenPage } from "../feedback/ForbiddenPage";
+import { ProfileLoadError } from "../feedback/ProfileLoadError";
 import { navItemsFor } from "./navConfig";
 
 /** "/" lands on the first section the user's role can open — an owner has no Users page. */
 export function HomeRedirect() {
-  const { role, isLoading } = useMe();
+  const { role, isLoading, error, isFetching, refetch } = useMe();
 
   if (isLoading) {
     return (
@@ -14,6 +15,10 @@ export function HomeRedirect() {
         <CircularProgress />
       </Box>
     );
+  }
+
+  if (role === undefined && error) {
+    return <ProfileLoadError error={error} retrying={isFetching} onRetry={() => void refetch()} />;
   }
 
   const first = navItemsFor(role)[0];

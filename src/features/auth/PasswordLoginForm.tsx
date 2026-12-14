@@ -23,7 +23,7 @@ export function PasswordLoginForm({ onError }: { onError: (error: unknown) => vo
         onError(toApiError(response, error));
         return;
       }
-      finish(data.data);
+      await finish(data.data);
     } catch {
       onError(new ApiError(0, "network_error", apiErrorText("network_error"), null));
     }

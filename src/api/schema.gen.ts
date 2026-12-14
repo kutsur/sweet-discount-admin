@@ -206,7 +206,7 @@ export interface paths {
         put?: never;
         /**
          * Email a password-reset token if the account exists
-         * @description Always returns the same response whether or not the email exists — see decisions.md.
+         * @description Always returns the same response whether or not the email exists — see decisions.md. A string that is not an email address is refused with 422 `validation_failed`, as on registration.
          */
         post: operations["requestPasswordReset"];
         delete?: never;
@@ -2203,7 +2203,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description Request is well-formed JSON but fails a validation rule (email shape, password length). */
+        /** @description `validation_failed` — the request is well-formed JSON but fails a validation rule (email shape, an email longer than 254 bytes, password length). */
         ValidationFailed: {
             headers: {
                 [name: string]: unknown;
@@ -2212,9 +2212,11 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description Too many requests from this client for this endpoint. */
+        /** @description `rate_limited` — too many requests from this client for this endpoint, or, on a route that sends email (sign-in code, registration, password reset), the server's hourly email limit is spent: nothing is sent, and the answer is the same whether or not the email has an account. The public routes that send email also limit each client per hour; that limit counts requests, not emails sent, so it too answers the same whether or not the email has an account. The `Retry-After` header says when the limit that refused the request lets one through again. */
         RateLimited: {
             headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -2422,10 +2424,10 @@ export interface operations {
             };
             400: components["responses"]["MalformedBody"];
             422: components["responses"]["ValidationFailed"];
-            /** @description `login_code_too_soon` (a code was sent less than resend_after_seconds ago), `login_code_limit_reached` (daily cap) — both carry a `Retry-After` header and `details.retry_after_seconds` — or `rate_limited` from the endpoint limiter. */
+            /** @description `login_code_too_soon` (a code was sent less than resend_after_seconds ago), `login_code_limit_reached` (daily cap) — both carry a `Retry-After` header and `details.retry_after_seconds` — or `rate_limited` from the endpoint limiter (per client per minute, and per client per hour on this route, registration and the password reset request) or the server's hourly email limit, which carries the header only. */
             429: {
                 headers: {
-                    /** @description Seconds to wait. Absent on `rate_limited`. */
+                    /** @description Seconds to wait before retrying. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -2475,6 +2477,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
         };
     };
@@ -2656,6 +2659,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
         };
     };
@@ -2743,6 +2747,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["MalformedBody"];
+            422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
         };
     };
@@ -3045,6 +3050,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["UserNotFound"];
+            429: components["responses"]["RateLimited"];
         };
     };
     blockUserAdmin: {

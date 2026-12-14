@@ -1,6 +1,7 @@
 import type { AuthUser } from "./authSlice";
 
-const STORAGE_KEY = "sweet-discount-admin.session";
+/** The localStorage key of the session; other tabs' changes to it arrive as `storage` events. */
+export const SESSION_STORAGE_KEY = "sweet-discount-admin.session";
 
 interface PersistedSession {
   refreshToken: string;
@@ -10,7 +11,7 @@ interface PersistedSession {
 export const tokenStorage = {
   load(): PersistedSession | null {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
       return raw ? (JSON.parse(raw) as PersistedSession) : null;
     } catch {
       return null;
@@ -18,7 +19,7 @@ export const tokenStorage = {
   },
   save(session: PersistedSession) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     } catch {
       // localStorage unavailable (private browsing, quota) — session just won't survive a reload.
     }
@@ -30,7 +31,7 @@ export const tokenStorage = {
   },
   clear() {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {
       // ignore
     }

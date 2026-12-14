@@ -112,7 +112,7 @@ export function CodeLoginForm({ onError }: { onError: (error: unknown) => void }
         onError(toApiError(response, error));
         return;
       }
-      finish(data.data);
+      await finish(data.data);
     });
   };
 

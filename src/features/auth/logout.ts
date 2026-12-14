@@ -1,19 +1,29 @@
 import { api } from "../../api/client";
-import { queryClient } from "../../api/queryClient";
-import { sessionCleared } from "../../auth/authSlice";
+import { endSession } from "../../auth/session";
+import { USER_ACTION_LOCK_WAIT, withSessionLock } from "../../auth/sessionLock";
 import { tokenStorage } from "../../auth/tokenStorage";
-import { store } from "../../store";
+
+/** Logout is idempotent server-side; past this, its answer changes nothing here. */
+const LOGOUT_TIMEOUT_MS = 10_000;
 
 export async function logout(): Promise<void> {
-  const refreshToken = tokenStorage.load()?.refreshToken;
+  // Under the session lock: no other tab is rotating the token while it is read here, and no
+  // refresh's late write can put the session back after it is cleared.
+  const refreshToken = await withSessionLock(async () => {
+    const token = tokenStorage.load()?.refreshToken;
+    endSession();
+    return token;
+  }, USER_ACTION_LOCK_WAIT);
+
+  // Outside it: the request is the slow part, and needs only the token (no access token).
   if (refreshToken) {
     try {
-      await api.POST("/auth/logout", { body: { refresh_token: refreshToken } });
+      await api.POST("/auth/logout", {
+        body: { refresh_token: refreshToken },
+        signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
+      });
     } catch {
-      // Logout is idempotent server-side; a failed request here shouldn't block clearing local state.
+      // A failed request here doesn't bring the local session back: it is already gone.
     }
   }
-  store.dispatch(sessionCleared());
-  tokenStorage.clear();
-  queryClient.clear();
 }
