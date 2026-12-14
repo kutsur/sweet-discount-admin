@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "react-router";
 import type { components } from "../../api/schema.gen";
 import { sessionEstablished } from "../../auth/authSlice";
+import { endSession } from "../../auth/session";
 import { tokenStorage } from "../../auth/tokenStorage";
 import { useAppDispatch } from "../../store/hooks";
 
@@ -13,6 +14,8 @@ export function useFinishSignIn() {
   const dispatch = useAppDispatch();
 
   return ({ access_token, refresh_token, user }: Session) => {
+    // Whoever was signed in here before — their cache and tokens go first.
+    endSession();
     dispatch(sessionEstablished({ accessToken: access_token, user }));
     tokenStorage.save({ refreshToken: refresh_token, user });
 

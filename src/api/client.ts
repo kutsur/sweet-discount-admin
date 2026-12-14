@@ -1,6 +1,7 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
-import { accessTokenRefreshed, sessionCleared } from "../auth/authSlice";
+import { accessTokenRefreshed } from "../auth/authSlice";
+import { endSession, sessionEpoch } from "../auth/session";
 import { tokenStorage } from "../auth/tokenStorage";
 import { store } from "../store";
 
@@ -12,36 +13,88 @@ export const api = createClient<paths>({ baseUrl });
 // so a 401 can be retried with a fresh Authorization header once refreshed.
 const requestClones = new Map<string, Request>();
 
-let refreshPromise: Promise<string | null> | null = null;
+export type RefreshResult =
+  /** New tokens are saved; retry with this access token. */
+  | { outcome: "refreshed"; accessToken: string }
+  /** The API refused the refresh token, or there is none: the session is over and has been ended. */
+  | { outcome: "ended" }
+  /**
+   * The refresh did not go through — 429, 5xx, a network failure, any other answer. The
+   * session stays: the waiting request fails with this, and the next 401 tries again.
+   */
+  | { outcome: "failed"; failure: Response | Error };
 
-async function performRefresh(): Promise<string | null> {
-  const refreshToken = tokenStorage.load()?.refreshToken;
-  if (!refreshToken) return null;
-
-  const { data, error } = await api.POST("/auth/refresh", {
-    body: { refresh_token: refreshToken },
-  });
-
-  if (error || !data) {
-    store.dispatch(sessionCleared());
-    tokenStorage.clear();
-    return null;
-  }
-
-  const { access_token, refresh_token } = data.data;
-  store.dispatch(accessTokenRefreshed(access_token));
-  tokenStorage.saveRefreshToken(refresh_token);
-  return access_token;
+/**
+ * The refresh's refusal as a response of its own, for the requests that waited on it —
+ * openapi-fetch has already read the original's body. Each waiter takes a clone.
+ */
+function refusalResponse(response: Response, error: unknown): Response {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const retryAfter = response.headers.get("Retry-After");
+  if (retryAfter) headers.set("Retry-After", retryAfter);
+  // A 2xx without tokens is not a success either; report it as a bad gateway answer.
+  const status = response.ok ? 502 : response.status;
+  return new Response(JSON.stringify(error ?? null), { status, headers });
 }
 
-/** Shares one in-flight refresh across concurrent 401s instead of racing multiple calls. */
-export function refreshSession(): Promise<string | null> {
-  if (!refreshPromise) {
-    refreshPromise = performRefresh().finally(() => {
-      refreshPromise = null;
-    });
+async function performRefresh(): Promise<RefreshResult> {
+  const startedIn = sessionEpoch();
+  const refreshToken = tokenStorage.load()?.refreshToken;
+  if (!refreshToken) {
+    // Nothing to refresh with (logged out in another tab, storage unavailable): over.
+    endSession();
+    return { outcome: "ended" };
   }
-  return refreshPromise;
+
+  let result;
+  try {
+    result = await api.POST("/auth/refresh", { body: { refresh_token: refreshToken } });
+  } catch (error) {
+    return { outcome: "failed", failure: error instanceof Error ? error : new TypeError(String(error)) };
+  }
+
+  // Logged out, or someone else signed in, while this was in flight: these tokens are not
+  // the current session's to keep, and that session is not this refresh's to end.
+  if (sessionEpoch() !== startedIn) {
+    return { outcome: "ended" };
+  }
+
+  const { data, error, response } = result;
+  if (data) {
+    const { access_token, refresh_token } = data.data;
+    tokenStorage.saveRefreshToken(refresh_token);
+    store.dispatch(accessTokenRefreshed(access_token));
+    return { outcome: "refreshed", accessToken: access_token };
+  }
+
+  // The only answer that ends the session: the token is expired, revoked or was reused.
+  // A non-JSON body parses to a string, hence the optional `error?.error`.
+  if (response.status === 401 && error?.error?.code === "refresh_token_invalid") {
+    endSession();
+    return { outcome: "ended" };
+  }
+
+  return { outcome: "failed", failure: refusalResponse(response, error) };
+}
+
+let inFlight: { epoch: number; promise: Promise<RefreshResult> } | null = null;
+
+/**
+ * Shares one in-flight refresh across concurrent 401s. Two refreshes with the same token
+ * count as reuse, and the API answers reuse by revoking the whole login — so this tab
+ * never sends a second one while the first is out. A new session gets its own.
+ */
+export function refreshSession(): Promise<RefreshResult> {
+  if (!inFlight || inFlight.epoch !== sessionEpoch()) {
+    const current = {
+      epoch: sessionEpoch(),
+      promise: performRefresh().finally(() => {
+        if (inFlight === current) inFlight = null;
+      }),
+    };
+    inFlight = current;
+  }
+  return inFlight.promise;
 }
 
 api.use({
@@ -62,13 +115,18 @@ api.use({
       return response;
     }
 
-    const newToken = await refreshSession();
-    if (!newToken) {
-      return response;
+    const result = await refreshSession();
+    switch (result.outcome) {
+      case "refreshed":
+        clone.headers.set("Authorization", `Bearer ${result.accessToken}`);
+        return fetch(clone);
+      case "ended":
+        return response;
+      case "failed":
+        // A network failure surfaces as the TypeError fetch() throws, like any other request's.
+        if (result.failure instanceof Response) return result.failure.clone();
+        throw result.failure;
     }
-
-    clone.headers.set("Authorization", `Bearer ${newToken}`);
-    return fetch(clone);
   },
   onError({ id }) {
     requestClones.delete(id);

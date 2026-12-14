@@ -2212,9 +2212,11 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description Too many requests from this client for this endpoint. */
+        /** @description `rate_limited` — too many requests from this client for this endpoint. The `Retry-After` header says when the limit that refused the request lets one through again. */
         RateLimited: {
             headers: {
+                /** @description Seconds to wait before retrying. */
+                "Retry-After"?: number;
                 [name: string]: unknown;
             };
             content: {
@@ -2422,10 +2424,10 @@ export interface operations {
             };
             400: components["responses"]["MalformedBody"];
             422: components["responses"]["ValidationFailed"];
-            /** @description `login_code_too_soon` (a code was sent less than resend_after_seconds ago), `login_code_limit_reached` (daily cap) — both carry a `Retry-After` header and `details.retry_after_seconds` — or `rate_limited` from the endpoint limiter. */
+            /** @description `login_code_too_soon` (a code was sent less than resend_after_seconds ago), `login_code_limit_reached` (daily cap) — both carry a `Retry-After` header and `details.retry_after_seconds` — or `rate_limited` from the endpoint limiter, which carries the header only. */
             429: {
                 headers: {
-                    /** @description Seconds to wait. Absent on `rate_limited`. */
+                    /** @description Seconds to wait before retrying. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
