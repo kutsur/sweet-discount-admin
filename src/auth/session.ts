@@ -20,8 +20,17 @@ export function sessionEpoch(): number {
  * account saw (every guest's whole email, for an admin) must not show for the next one.
  */
 export function endSession(): void {
+  endLocalSession();
+  tokenStorage.clear();
+}
+
+/**
+ * Ends the session in this tab only — the store, the cache, the epoch — and leaves the
+ * stored tokens alone. For when another tab has already changed them: it logged out, or
+ * signed in as someone else, whose tokens clearing storage here would wipe out.
+ */
+export function endLocalSession(): void {
   epoch += 1;
   store.dispatch(sessionCleared());
-  tokenStorage.clear();
   queryClient.clear();
 }

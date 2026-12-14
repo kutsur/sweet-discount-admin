@@ -1,6 +1,7 @@
 import { refreshSession } from "../api/client";
 import { store } from "../store";
 import { statusChanged, userHydrated } from "./authSlice";
+import { followOtherTabs } from "./otherTabs";
 import { tokenStorage } from "./tokenStorage";
 
 let started = false;
@@ -9,6 +10,7 @@ let started = false;
 export function bootstrapAuth() {
   if (started) return;
   started = true;
+  followOtherTabs();
 
   const persisted = tokenStorage.load();
   if (!persisted) {

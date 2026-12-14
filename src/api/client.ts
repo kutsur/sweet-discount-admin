@@ -2,7 +2,7 @@ import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
 import { accessTokenRefreshed } from "../auth/authSlice";
 import { withRefreshLock } from "../auth/refreshLock";
-import { endSession, sessionEpoch } from "../auth/session";
+import { endLocalSession, endSession, sessionEpoch } from "../auth/session";
 import { tokenStorage } from "../auth/tokenStorage";
 import { store } from "../store";
 
@@ -58,10 +58,17 @@ async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
   // and the one it replaced is spent. That rotation does not save this tab the request —
   // access tokens stay in each tab's memory, never in storage — so it refreshes as well,
   // with the token that is current now.
-  const refreshToken = tokenStorage.load()?.refreshToken;
+  const stored = tokenStorage.load();
+  const refreshToken = stored?.refreshToken;
   if (!refreshToken) {
     // Nothing to refresh with (logged out in another tab, storage unavailable): over.
     endSession();
+    return { outcome: "ended" };
+  }
+  // Another tab signed in as someone else: those tokens are theirs to use, not this tab's to
+  // take over (with the previous user's screens) or to clear — this tab only lets go.
+  if (stored.user?.id !== store.getState().auth.user?.id) {
+    endLocalSession();
     return { outcome: "ended" };
   }
 
@@ -78,18 +85,31 @@ async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
     return { outcome: "ended" };
   }
 
+  // Other tabs log out and sign in without the lock, so storage is checked again before it
+  // is written: what this refresh sent may no longer be what storage holds.
+  const now = tokenStorage.load();
+  const storageHoldsSent = now?.refreshToken === refreshToken;
+
   const { data, error, response } = result;
   if (data) {
     const { access_token, refresh_token } = data.data;
-    tokenStorage.saveRefreshToken(refresh_token);
+    if (!now || now.user?.id !== stored.user?.id) {
+      // Logged out, or someone else signed in, in another tab while this was in flight.
+      endLocalSession();
+      return { outcome: "ended" };
+    }
+    // The same user's newer token (a sign-in in another tab) stays; the access token is valid.
+    if (storageHoldsSent) tokenStorage.saveRefreshToken(refresh_token);
     store.dispatch(accessTokenRefreshed(access_token));
     return { outcome: "refreshed", accessToken: access_token };
   }
 
   // The only answer that ends the session: the token is expired, revoked or was reused.
-  // A non-JSON body parses to a string, hence the optional `error?.error`.
+  // A non-JSON body parses to a string, hence the optional `error?.error`. Storage is
+  // cleared only if it still holds that token, not a session another tab started meanwhile.
   if (response.status === 401 && error?.error?.code === "refresh_token_invalid") {
-    endSession();
+    if (storageHoldsSent) endSession();
+    else endLocalSession();
     return { outcome: "ended" };
   }
 
