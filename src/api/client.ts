@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
 import { accessTokenRefreshed } from "../auth/authSlice";
-import { withRefreshLock } from "../auth/refreshLock";
+import { REFRESH_LOCK_WAIT, SessionLockWaitTimeout, withSessionLock } from "../auth/sessionLock";
 import { endLocalSession, endSession, sessionEpoch } from "../auth/session";
 import { tokenStorage } from "../auth/tokenStorage";
 import { store } from "../store";
@@ -43,9 +43,18 @@ function refusalResponse(response: Response, error: unknown): Response {
   return new Response(JSON.stringify(error ?? null), { status, headers });
 }
 
-function performRefresh(): Promise<RefreshResult> {
+/** A refresh that has not answered by then has hung, and holds the lock for every tab. */
+const REFRESH_TIMEOUT_MS = 10_000;
+
+async function performRefresh(): Promise<RefreshResult> {
   const startedIn = sessionEpoch();
-  return withRefreshLock(() => refreshUnderLock(startedIn));
+  try {
+    return await withSessionLock(() => refreshUnderLock(startedIn), REFRESH_LOCK_WAIT);
+  } catch (error) {
+    if (!(error instanceof SessionLockWaitTimeout)) throw error;
+    // Other tabs' refreshes kept the lock all this while: the API is not answering them.
+    return { outcome: "failed", failure: new TypeError(error.message) };
+  }
 }
 
 async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
@@ -61,8 +70,9 @@ async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
   const stored = tokenStorage.load();
   const refreshToken = stored?.refreshToken;
   if (!refreshToken) {
-    // Nothing to refresh with (logged out in another tab, storage unavailable): over.
-    endSession();
+    // Nothing to refresh with (logged out in another tab, storage unavailable): over. Only
+    // here — this read may predate another tab's sign-in, which clearing would wipe out.
+    endLocalSession();
     return { outcome: "ended" };
   }
   // Another tab signed in as someone else: those tokens are theirs to use, not this tab's to
@@ -74,9 +84,18 @@ async function refreshUnderLock(startedIn: number): Promise<RefreshResult> {
 
   let result;
   try {
-    result = await api.POST("/auth/refresh", { body: { refresh_token: refreshToken } });
+    result = await api.POST("/auth/refresh", {
+      body: { refresh_token: refreshToken },
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+    });
   } catch (error) {
-    return { outcome: "failed", failure: error instanceof Error ? error : new TypeError(String(error)) };
+    // The timeout rejects with a DOMException, whose text is the browser's own and in English;
+    // as a TypeError it reads "no connection to the server", like any other failed fetch.
+    const failure =
+      error instanceof TypeError
+        ? error
+        : new TypeError(error instanceof Error ? error.message : String(error));
+    return { outcome: "failed", failure };
   }
 
   // Logged out, or someone else signed in, while this was in flight: these tokens are not
@@ -122,7 +141,7 @@ let inFlight: { epoch: number; promise: Promise<RefreshResult> } | null = null;
  * Shares one in-flight refresh across concurrent 401s. Two refreshes with the same token
  * count as reuse, and the API answers reuse by revoking the whole login — so this tab
  * never sends a second one while the first is out, and waits for other tabs' to finish
- * (withRefreshLock). A new session gets its own.
+ * (withSessionLock). A new session gets its own.
  */
 export function refreshSession(): Promise<RefreshResult> {
   if (!inFlight || inFlight.epoch !== sessionEpoch()) {

@@ -1,6 +1,7 @@
 import { queryClient } from "../api/queryClient";
 import { store } from "../store";
-import { sessionCleared } from "./authSlice";
+import { sessionCleared, sessionEstablished, type AuthUser } from "./authSlice";
+import { USER_ACTION_LOCK_WAIT, withSessionLock } from "./sessionLock";
 import { tokenStorage } from "./tokenStorage";
 
 /**
@@ -33,4 +34,22 @@ export function endLocalSession(): void {
   epoch += 1;
   store.dispatch(sessionCleared());
   queryClient.clear();
+}
+
+/**
+ * A sign-in: whoever was signed in here before goes (store, cache), and the new session is
+ * written over the stored one in one step, under the session lock. Written over, not
+ * removed first: other tabs of the same user would take the removal for a logout and end.
+ * They see the same user and stay; tabs of another user see a stranger and end (otherTabs).
+ */
+export function startSession(session: {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUser;
+}): Promise<void> {
+  return withSessionLock(async () => {
+    endLocalSession();
+    store.dispatch(sessionEstablished({ accessToken: session.accessToken, user: session.user }));
+    tokenStorage.save({ refreshToken: session.refreshToken, user: session.user });
+  }, USER_ACTION_LOCK_WAIT);
 }
