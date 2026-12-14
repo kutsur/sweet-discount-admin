@@ -1,19 +1,17 @@
 import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "./envelope";
 
-/**
- * Answers a retry cannot change: no session (the client has already tried a refresh), no
- * access, nothing there, invalid input, or "too many requests" — retrying the last only
- * makes it worse. Each retry of a 401 would also start a refresh of its own.
- */
-const FINAL_STATUSES: ReadonlySet<number> = new Set([401, 403, 404, 422, 429]);
-
 /** TanStack Query's own default for queries in the browser. */
 const MAX_RETRIES = 3;
 
-/** Retries what may pass on its own — 5xx, a network failure — and nothing the API meant. */
+/**
+ * Retries only what may pass on its own — a 5xx, a network failure. A 4xx is the API's
+ * answer to this request (no session, no access, nothing there, `invalid_id`, invalid
+ * input, too many requests) and a retry gets the same one; a 401's would also start a
+ * refresh of its own each time.
+ */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiError && FINAL_STATUSES.has(error.status)) return false;
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
   return failureCount < MAX_RETRIES;
 }
 
