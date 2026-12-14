@@ -13,6 +13,8 @@ export const ROLES = {
   placeStaff: ["admin", "manager"],
   /** Read places and run their discounts. */
   venue: ["admin", "manager", "owner"],
+  /** Hand offers over at the till — a cashier does this and nothing else. */
+  till: ["admin", "manager", "owner", "cashier"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export function hasRole(role: Role | undefined, allowed: readonly Role[]): boolean {
@@ -26,4 +28,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   manager: "Менеджер",
   owner: "Владелец",
   admin: "Администратор",
+  cashier: "Кассир",
 };

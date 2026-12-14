@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as usersApi from "./api";
-import type { ListUsersParams, Role } from "./api";
+import type { AssignableRole, ListUsersParams } from "./api";
 import { usersKeys } from "./queryKeys";
 
 export function useUsersList(params: ListUsersParams) {
@@ -38,7 +38,7 @@ export function useActivateUser(id: string) {
 export function useChangeUserRole(id: string) {
   const invalidate = useInvalidateUser(id);
   return useMutation({
-    mutationFn: (role: Role) => usersApi.changeUserRole(id, role),
+    mutationFn: (role: AssignableRole) => usersApi.changeUserRole(id, role),
     onSuccess: invalidate,
   });
 }

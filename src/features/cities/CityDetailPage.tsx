@@ -12,8 +12,9 @@ import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { CoordinatesField } from "../../components/map/CoordinatesField";
 import { formatDate } from "../../lib/formatDate";
+import { CityLegalFields } from "./CityLegalFields";
 import { CityRegionFields } from "./CityRegionFields";
-import { cityFormSchema } from "./citySchema";
+import { cityFormSchema, withLegalNulls } from "./citySchema";
 import { validationDetail } from "../../lib/formErrors";
 import { MANAGER_TEXTS } from "../../components/assignees/assigneeTexts";
 import { matchFormField } from "./errorMapping";
@@ -32,6 +33,8 @@ type CityEditValues = {
   country_code: string;
   time_zone: string;
   currency_code: string;
+  privacy_url: string;
+  terms_url: string;
   lat: number;
   lon: number;
 };
@@ -65,6 +68,8 @@ export function CityDetailPage() {
         country_code: city.country_code,
         time_zone: city.time_zone,
         currency_code: city.currency_code,
+        privacy_url: city.privacy_url ?? "",
+        terms_url: city.terms_url ?? "",
         lat: city.lat,
         lon: city.lon,
       });
@@ -88,7 +93,7 @@ export function CityDetailPage() {
   const onSubmit = async (values: CityEditValues) => {
     setGeneralError(null);
     try {
-      await updateCity.mutateAsync(values);
+      await updateCity.mutateAsync(withLegalNulls(values));
     } catch (err) {
       if (err instanceof ApiError && err.code === "validation_failed") {
         const { raw, text: message } = validationDetail(err);
@@ -162,6 +167,13 @@ export function CityDetailPage() {
             Новая валюта не пересчитывает цены: каждый бокс перейдёт на неё при следующем сохранении.
           </Typography>
           <CoordinatesField control={control} label="Центр города" disabled={isDeleted} />
+          <CityLegalFields
+            privacy={register("privacy_url")}
+            terms={register("terms_url")}
+            privacyError={errors.privacy_url?.message}
+            termsError={errors.terms_url?.message}
+            disabled={isDeleted}
+          />
           <Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
             <Typography variant="body2">Создан {formatDate(city.created_at)}</Typography>
             <Typography variant="body2">Изменён {formatDate(city.updated_at)}</Typography>

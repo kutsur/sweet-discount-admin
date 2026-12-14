@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "format": "prettier --write .",
-    "generate:api": "openapi-typescript ../sweet-discount-backend/openapi/openapi.yaml -o src/api/schema.gen.ts",
+    "generate:api": "openapi-typescript ../backend/openapi/openapi.yaml -o src/api/schema.gen.ts",
     "preview": "vite preview"
   },
   "dependencies": {

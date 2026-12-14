@@ -52,6 +52,8 @@ export function App() {
             <Route path="/discounts/new" element={<DiscountCreatePage />} />
             <Route path="/discounts/:id" element={<DiscountDetailPage />} />
             <Route path="/stats" element={<StatsPage />} />
+          </Route>
+          <Route element={<RequireRole roles={ROLES.till} />}>
             <Route path="/redeem" element={<RedeemPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />

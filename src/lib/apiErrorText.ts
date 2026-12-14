@@ -21,6 +21,8 @@ const CODE_TEXT: Record<string, string> = {
   place_not_found: "Заведение не найдено.",
   claim_not_found: "Код не найден. Проверьте буквы и цифры.",
   claim_not_active: "Этот код уже не действует.",
+  cashier_role_conflict:
+    "Эта почта уже у владельца, менеджера или администратора — кассиром её сделать нельзя.",
   discount_not_found: "Скидка не найдена.",
   slug_taken: "Город с таким коротким именем уже существует.",
   payload_too_large: "Файл слишком большой (максимум 5 МБ).",

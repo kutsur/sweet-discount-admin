@@ -25,7 +25,7 @@ export const navItems: NavItem[] = [
   // /v1/manage/* is scoped server-side: a manager sees their cities, an owner their places.
   { label: "Заведения", path: "/places", icon: StorefrontIcon, roles: ROLES.venue },
   { label: "Скидки", path: "/discounts", icon: LocalOfferIcon, roles: ROLES.venue },
-  { label: "Выдача по коду", path: "/redeem", icon: QrCodeScannerIcon, roles: ROLES.venue },
+  { label: "Выдача по коду", path: "/redeem", icon: QrCodeScannerIcon, roles: ROLES.till },
   { label: "Статистика", path: "/stats", icon: BarChartIcon, roles: ROLES.venue },
 ];
 

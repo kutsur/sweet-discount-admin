@@ -9,8 +9,9 @@ import { UserTypeahead, type UserCandidate } from "../../components/assignees/Us
 import { ErrorAlert } from "../../components/feedback/ErrorAlert";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { CoordinatesField } from "../../components/map/CoordinatesField";
+import { CityLegalFields } from "./CityLegalFields";
 import { CityRegionFields } from "./CityRegionFields";
-import { cityFormSchema, type CityFormValues } from "./citySchema";
+import { cityFormSchema, withLegalNulls, type CityFormValues } from "./citySchema";
 import { validationDetail } from "../../lib/formErrors";
 import { matchFormField } from "./errorMapping";
 import { useCreateCity, useManagerSearch } from "./queries";
@@ -40,6 +41,8 @@ export function CityCreatePage() {
       country_code: "",
       time_zone: "",
       currency_code: "",
+      privacy_url: "",
+      terms_url: "",
       lat: Number.NaN,
       lon: Number.NaN,
     },
@@ -58,7 +61,7 @@ export function CityCreatePage() {
 
     try {
       const city = await createCity.mutateAsync({
-        ...values,
+        ...withLegalNulls(values),
         manager_ids: selectedManagers.map((manager) => manager.id),
       });
       navigate(`/cities/${city.id}`, { replace: true });
@@ -121,6 +124,12 @@ export function CityCreatePage() {
           />
           <CityRegionFields control={control} errors={errors} />
           <CoordinatesField control={control} label="Центр города" />
+          <CityLegalFields
+            privacy={register("privacy_url")}
+            terms={register("terms_url")}
+            privacyError={errors.privacy_url?.message}
+            termsError={errors.terms_url?.message}
+          />
 
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 1 }}>
