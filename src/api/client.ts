@@ -13,6 +13,11 @@ export const api = createClient<paths>({ baseUrl });
 // so a 401 can be retried with a fresh Authorization header once refreshed.
 const requestClones = new Map<string, Request>();
 
+// The session each in-flight request was sent under. A 401 that arrives after that session
+// ended (logout, someone else signed in) is that session's answer: refreshing now would
+// rotate the next session's tokens and replay the request — a mutation, too — as its user.
+const requestEpochs = new Map<string, number>();
+
 export type RefreshResult =
   /** New tokens are saved; retry with this access token. */
   | { outcome: "refreshed"; accessToken: string }
@@ -104,20 +109,28 @@ api.use({
       request.headers.set("Authorization", `Bearer ${accessToken}`);
     }
     requestClones.set(id, request.clone());
+    requestEpochs.set(id, sessionEpoch());
     return request;
   },
   async onResponse({ id, request, response }) {
     const clone = requestClones.get(id);
     requestClones.delete(id);
+    const sentIn = requestEpochs.get(id);
+    requestEpochs.delete(id);
 
     const isAuthEndpoint = request.url.includes("/auth/");
     if (response.status !== 401 || isAuthEndpoint || !clone) {
+      return response;
+    }
+    if (sentIn !== sessionEpoch()) {
       return response;
     }
 
     const result = await refreshSession();
     switch (result.outcome) {
       case "refreshed":
+        // Same rule if the session ended between the refresh's own epoch check and here.
+        if (sentIn !== sessionEpoch()) return response;
         clone.headers.set("Authorization", `Bearer ${result.accessToken}`);
         return fetch(clone);
       case "ended":
@@ -130,5 +143,6 @@ api.use({
   },
   onError({ id }) {
     requestClones.delete(id);
+    requestEpochs.delete(id);
   },
 });
